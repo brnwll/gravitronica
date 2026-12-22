@@ -19,12 +19,17 @@
 /* Room for the notch, home bar and rounded corners, named by the game's own sides */
 :root{--edge:16px;--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px)}
 :root.turn{--edge:26px;--st:env(safe-area-inset-right,0px);--sr:env(safe-area-inset-bottom,0px);--sb:env(safe-area-inset-left,0px);--sl:env(safe-area-inset-top,0px)}
+/* Installed on an iPhone, the page is reported a status bar too short. Make the document as tall as the
+   real screen, and keep every box out of the strip that could be cut off if iOS still trims it. */
+.turn.app{height:var(--long);--sr:max(env(safe-area-inset-bottom,0px),env(safe-area-inset-top,0px),var(--gap,0px))}
+.turn.app body{position:absolute;overflow:visible}
+.app *{touch-action:none}
 html{background:var(--ink)}
 html,body{height:100%}
 body{margin:0;background:var(--ink);color:var(--paper);font:500 18px/1.4 "Pixelify Sans",monospace;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 /* phone held upright: the whole game is turned a quarter so it plays lengthwise */
 .turn body{position:fixed;left:0;top:0;width:var(--long);height:var(--short);transform-origin:0 0;transform:translateX(var(--short)) rotate(90deg)}
-#game{position:fixed;inset:0;touch-action:none;cursor:pointer;outline:none}
+#game{position:fixed;inset:0;overflow:hidden;touch-action:none;cursor:pointer;outline:none}
 canvas{display:block;width:100%;height:100%}
 /* outline only for people moving around with the Tab key */
 .tabbed #game:focus-visible::after{content:"";position:absolute;inset:4px;border:3px solid var(--paper);border-radius:8px;pointer-events:none}
@@ -65,12 +70,12 @@ h1{margin:0;font:400 clamp(20px,5vw,30px)/1.25 var(--pix)}
 #card p{max-width:46ch}.turn #card div{max-width:540px}
 @media(max-width:480px){#hud b{font-size:14px}#hud>div:not(#cells){padding:7px 8px}}
 </style>
-<main id="game" tabindex="0" aria-label="Gravitronica. Press space or tap to reverse gravity.">
+<main id="game" tabindex="0" aria-label="Gravitronica. Tap or press space to reverse gravity.">
 <canvas id="c"></canvas>
 <div id="hud"><div><b id="dist">0 m</b><span title="Distance to the next zone"><i id="bar"></i></span><small id="best"></small></div>
 <div id="cells" role="img" aria-label="Gravity flipper charge"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
 <div id="right"><b id="sparks">0</b><small>sparks</small></div></div>
-<div id="card" aria-live="polite"><div><h1 id="h">Gravitronica</h1><p id="p">One button reverses gravity. Every flip drains a cell, so run through the glowing hoops to recharge. New zones appear as you go.</p><strong id="go">Tap or press space</strong></div></div>
+<div id="card" aria-live="polite"><div><h1 id="h">Gravitronica</h1><p id="p">One button reverses gravity. Every flip drains a cell, so run through the glowing hoops to recharge. New zones appear as you go.</p><strong id="go">Tap or press space to start</strong></div></div>
 </main>
 <button id="mute" aria-pressed="false">Sound on</button>
 <button id="test" hidden>Test mode</button>
@@ -296,13 +301,14 @@ $('test').addEventListener('click',()=>lab(true));$('shut').addEventListener('cl
 $('zones').addEventListener('click',e=>{const q=e.target.closest('button');if(!q)return;
   test={z:+q.dataset.z,...opts()};fresh();lab(false);mode='play';$('card').hidden=true;hud()});
 for(const i of['stay','god','juice'])$(i).addEventListener('change',()=>{if(test)Object.assign(test,opts())});
-$('quit').addEventListener('click',()=>{test=null;fresh();lab(false);mode='ready';show('Gravitronica','Back to the normal game, from 0 m.','Tap or press space');hud()});
+$('quit').addEventListener('click',()=>{test=null;fresh();lab(false);mode='ready';show('Gravitronica','Back to the normal game, from 0 m.','Tap or press space to start');hud()});
 // "Can't crash": shrug off the hit and get put back on the track
 function survive(){
   const s=w.y>0?1:-1;if(Math.abs(w.y)>HALF-R){w.y=s*(HALF-R);w.vy=0}
   w.dead='';if(hurt<=0){hurt=.6;snd.empty();puff(12,RED);shake=calm.matches?0:6}
 }
-function show(h,p,go){$('h').textContent=h;$('p').textContent=p;$('go').textContent=go;$('card').hidden=false}
+const words=t=>matchMedia('(pointer:coarse)').matches?t.replace(' or press space',''):t; // phones only tap
+function show(h,p,go){$('h').textContent=h;$('p').textContent=p;$('go').textContent=words(go);$('card').hidden=false}
 function die(){
   mode='dead';lockUntil=performance.now()+500;shake=calm.matches?0:12;snd.dead();puff(26,PAPER);
   const m=metres(),rec=!test&&m>best;if(rec){best=m;try{localStorage.setItem('flipside-best',best)}catch{}}
@@ -310,7 +316,8 @@ function die(){
     {fall:'You fell through a gap in the track.',float:'You hit the floating spikes.',piston:'A piston caught you.',laser:'You touched a laser.',hole:'The black hole got you. Flip sooner to leap over it.',bot:'A bad bot got you. They copy your flips a beat late, so flip just before you reach them.',wall:'You clipped the edge of the track.',spikes:'You hit the spikes.',tank:'You ran into a power block.',drone:'You flipped into a drone.'}[w.dead];
   show(test?'Test crash':rec?`New best: ${m} m`:`${m} m`,test?why:`${why} ${zoneName(zone+1)} was ${Math.max(1,(zone+1)*500-m)} m away.`,'Tap or press space to retry');
 }
-function pause(){if(mode==='play'){mode='pause';show('Paused','Your run is right where you left it.','Tap or press space')}}
+function pause(){if(mode==='play'){mode='pause';show('Paused','Your run is right where you left it.','Tap or press space to continue')}}
+$('go').textContent=words($('go').textContent);
 addEventListener('blur',pause);document.addEventListener('visibilitychange',()=>document.hidden&&pause());
 addEventListener('keydown',e=>e.code==='Tab'&&document.documentElement.classList.add('tabbed'));
 addEventListener('pointerdown',()=>document.documentElement.classList.remove('tabbed'));
@@ -569,7 +576,9 @@ const touch=matchMedia('(pointer:coarse)'),root=document.documentElement;
 function turn(){
   let a=innerWidth,b=innerHeight;
   // Opened from an iPhone home screen, the first reported height can leave out the status bar
-  if(navigator.standalone&&b>a&&a<600){a=screen.width;b=screen.height}
+  const app=!!navigator.standalone&&b>a&&a<600;
+  if(app){a=screen.width;b=screen.height}
+  root.classList.toggle('app',app);root.style.setProperty('--gap',Math.max(0,b-innerHeight)+'px');
   root.style.setProperty('--long',b+'px');root.style.setProperty('--short',a+'px');
   root.classList.toggle('turn',touch.matches&&a<600&&b>a*1.15);
 }
