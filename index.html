@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Gravitronica</title>
-<meta name="claude:search" content="A one-button 2D endless runner. A small robot sprints between a neon green floor and a neon purple ceiling in deep space, drawn in pixel art. It runs on the floor, the ceiling or a middle track, and dodges bad bots that copy its flips and leaps black holes that drag it back. Every 500 m a new zone changes the colors and adds a hazard, and the only control reverses gravity. Each flip drains one battery cell, and running through glowing blue charging hoops refills it. Similar to Gravity Guy or VVVVVV; plays with a tap, click or the space bar, and always lengthwise on a phone.">
+<meta name="claude:search" content="A one-button 2D endless runner. A small robot sprints between a neon green floor and a neon purple ceiling in deep space, drawn in pixel art. It runs on the floor, the ceiling or a middle track, and dodges bad bots that copy its flips and leaps black holes that drag it back. Every 500 m a new zone changes the colors and adds a hazard, and the only control reverses gravity. Each flip drains one battery cell, and running through glowing blue charging hoops refills it. Each zone has its own chiptune music. Similar to Gravity Guy or VVVVVV; plays with a tap, click or the space bar, and always lengthwise on a phone.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#03010c">
 <meta name="mobile-web-app-capable" content="yes">
@@ -78,7 +78,7 @@ h1{margin:0;font:400 clamp(20px,5vw,30px)/1.25 var(--pix)}
 <div id="right"><b id="sparks">0</b><small>sparks</small></div></div>
 <div id="card" aria-live="polite"><div><h1 id="h">Gravitronica</h1><p id="p">One button reverses gravity. Every flip drains a cell, so run through the glowing hoops to recharge. New zones appear as you go.</p><strong id="go">Tap or press space to start</strong></div></div>
 </main>
-<button id="mute" aria-pressed="false">Sound on</button>
+<button id="mute">Sound on</button>
 <button id="test" hidden>Test mode</button>
 <div id="lab" role="dialog" aria-labelledby="labh" hidden><div><h2 id="labh">Pick a zone to test</h2>
 <div id="zones"></div>
@@ -228,6 +228,57 @@ function step(w,dt){
 }
 </script>
 
+<script id="music">
+// Chiptune player: two pulse voices, bass, and noise drums, all made by the browser. One song per zone.
+// Tunes are two bars of sixteenths. Digits (a=10, b=11) are scale steps above the current chord,
+// '-' holds a note and '.' is silence. 'chords' are scale steps too, two bars each.
+const SONGS=[
+ {bpm:138,key:0, chords:[0,5,2,6],a:'4--2--4-7---4---5--4--2-4-------',b:'7-7-4-7-9-7-4-2-4-4-2-4-7-------',bass:'0.0.7.0.0.0.7.0.',kick:'x...x...x...x...',snare:'....x.......x...',hat:'..x...x...x...x.'},
+ {bpm:132,key:-2,chords:[0,0,5,6],a:'0..0..4.0..0..2.0..0..4.7.5.4.2.',b:'7..7..4.7..9..7.7..5..4.2.4.5.4.',bass:'0..0..7.0..0..7.',kick:'x..x....x..x....',snare:'....x.......x..x',hat:'x.x.x.x.x.x.x.x.'},
+ {bpm:144,key:3, chords:[0,3,5,4],a:'0-2-4-7-4-2-0---4-5-4-2-4-------',b:'7-4-2-4-9-7-4-7-b-9-7-4-7-------',bass:'0.7.0.7.0.7.0.7.',kick:'x...x...x...x.x.',snare:'....x.......x...',hat:'..x...x...x...x.'},
+ {bpm:126,key:-5,chords:[0,0,3,4],a:'0.0.4...0.0.5...0.0.4.5.4.2.0...',b:'7---5---4---2---4-5-4-2-0-------',bass:'0.00..0.0.00..7.',kick:'x..x..x.x..x..x.',snare:'....x..x....x...',hat:'x...x...x...x.x.'},
+ {bpm:150,key:2, chords:[0,6,5,6],a:'7.7.7.5.4.5.7...9.9.9.7.5.7.9...',b:'b---9-7-9---7-5-7-5-4-2-4-------',bass:'0000700000007000',kick:'x...x...x...x...',snare:'....x.......x.xx',hat:'x.xxx.xxx.xxx.xx'},
+ {bpm:128,key:5, chords:[2,6,0,5],a:'4-------7-----5-4---2---4-------',b:'9-----7-4-------5---4---2-------',bass:'0-----7-0-----7-',kick:'x.......x.x.....',snare:'....x.......x...',hat:'..x...x...x...x.'},
+ {bpm:152,key:-4,chords:[0,1,0,6],a:'0.0.1.0.4.0.1.0.0.0.1.0.7.5.4.1.',b:'7-7-8-7-4-4-5-4-7-7-8-7-b-------',bass:'0.0.0.7.0.0.7.0.',kick:'x...x...x...x...',snare:'..x...x...x...x.',hat:'x.x.x.x.x.x.x.x.',scale:[0,1,3,5,7,8,10]},
+ {bpm:120,key:-3,chords:[0,5,3,4],a:'0---4---7---4---8---7---4-------',b:'b---9---7---4---5---4---1-------',bass:'0--0--0-0--0--7-',kick:'x.....x...x.....',snare:'....x.......x...',hat:'..x...x...x...x.',scale:[0,2,3,5,7,8,11],bend:1}
+];
+const MUSIC={
+  waves:new WeakMap(),
+  kit(ac){ // pulse waves of three widths, and a short loop of noise
+    if(this.waves.has(ac))return this.waves.get(ac);
+    const pulse=d=>{const n=24,re=new Float32Array(n),im=new Float32Array(n);for(let i=1;i<n;i++)im[i]=2/(i*Math.PI)*Math.sin(i*Math.PI*d);return ac.createPeriodicWave(re,im)};
+    const noise=ac.createBuffer(1,ac.sampleRate*.4,ac.sampleRate),q=noise.getChannelData(0);
+    let v=0;for(let i=0;i<q.length;i++){if(i%3===0)v=Math.random()<.5?-1:1;q[i]=v}
+    const kit={thin:pulse(.125),mid:pulse(.25),fat:pulse(.5),noise};this.waves.set(ac,kit);return kit},
+  beat(song,lap){return 15/(song.bpm*(1+.05*Math.min(3,lap)))}, // seconds per sixteenth
+  // Schedules every voice for one sixteenth note. up: gravity points at the floor
+  step(ac,out,song,n,t,len,up){
+    const kit=this.kit(ac),i=n%16,bar=Math.floor(n/16),part=Math.floor(bar/8)%4;
+    const scale=song.scale||[0,2,3,5,7,8,10],root=song.chords[Math.floor(bar/2)%4],low=root>3?root-7:root;
+    const hz=(deg,oct)=>440*2**((song.key-12+12*(oct+Math.floor(deg/7))+scale[((deg%7)+7)%7])/12);
+    const tone=(wave,f,dur,vol,to)=>{
+      const o=ac.createOscillator(),g=ac.createGain();
+      if(typeof wave==='string')o.type=wave;else o.setPeriodicWave(wave);
+      o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+dur);
+      g.gain.setValueAtTime(vol,t);g.gain.setValueAtTime(vol*.75,t+Math.min(.04,dur*.5));g.gain.linearRampToValueAtTime(.0001,t+dur);
+      o.connect(g).connect(out);o.start(t);o.stop(t+dur+.01)};
+    const hiss=(dur,vol,cut)=>{const o=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();
+      o.buffer=kit.noise;f.type='highpass';f.frequency.value=cut;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+      o.connect(f).connect(g).connect(out);o.start(t,Math.random()*.1);o.stop(t+dur)};
+    const read=(line,at)=>{const ch=line[at];if(ch==='.'||ch==='-')return null;let k=1;while(line[at+k]==='-')k++;return[parseInt(ch,12),k]};
+    // lead: tune A, A with B's answer, tune B, then a break for the arpeggio
+    const m=n%32,line=part===2||(part===1&&bar%4>1)?song.b:song.a,hit=part<3&&read(line,m);
+    if(hit){const f=hz(low+hit[0],1);tone(part===2?kit.fat:kit.mid,f,hit[1]*len*.94,part===2?.075:.1,song.bend&&hit[1]>3?f*.944:0)}
+    // arpeggio climbs on the floor and falls on the ceiling
+    const arp=[0,2,4,7],k=up?i%4:3-i%4;tone(kit.thin,hz(low+arp[k],i%8>3?2:1),len*.7,part===3?.1:.055);
+    const b=read(song.bass,i);if(b){const f=hz(low+b[0],-1);tone('triangle',f,b[1]*len*.9,.24);tone(kit.mid,f,b[1]*len*.6,.055)}
+    if(song.kick[i]==='x')tone('triangle',190,.11,.34,45);
+    if(song.snare[i]==='x')hiss(.12,.11,1400);
+    if(song.hat[i]==='x')hiss(.035,.045,6500);
+  }
+};
+</script>
+
 <script>
 {
 const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),box=$('game');
@@ -257,6 +308,23 @@ function tone(a,b,len,type='square',vol=.06,at=0){
   g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);
   o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len);
 }
+// Keeps the next moment of music queued up. Runs only during play.
+let musicOn=true,band=null;try{musicOn=localStorage.getItem('gravitronica-music')!=='0'}catch{}
+function conduct(){
+  const on=mode==='play'&&musicOn&&!muted&&ac?.state==='running';
+  if(!on){if(band?.out){const g=band.out.gain;g.cancelScheduledValues(ac.currentTime);g.setTargetAtTime(0,ac.currentTime,.02);const o=band.out;setTimeout(()=>o.disconnect(),200);band.out=null}return}
+  const z=zoneOf(w.x),now=ac.currentTime;
+  if(!band||band.w!==w||band.z!==z){const late=band&&band.z!==z&&band.w===w;if(band?.out)band.out.disconnect();band={w,z,n:0,t:now+(late?.55:.06),out:null}}
+  band.w=w;
+  if(!band.out){band.out=ac.createGain();band.out.gain.value=.42;band.out.connect(ac.destination);band.t=Math.max(band.t,now+.05)}
+  const song=SONGS[z%SONGS.length],len=MUSIC.beat(song,Math.floor(z/SONGS.length));
+  if(band.t<now-.05)band.t=now+.03; // fell behind: skip ahead, don't rush
+  while(band.t<now+.14){MUSIC.step(ac,band.out,song,band.n++,band.t,len,w.g>0);band.t+=len}
+}
+setInterval(conduct,30);
+// iPhones only allow sound once a touch has ended
+function wake(){try{ac??=new(window.AudioContext||webkitAudioContext)();if(ac.state!=='running')ac.resume().catch(()=>{})}catch{}}
+for(const e of['pointerup','touchend','click'])addEventListener(e,wake,true);
 const snd={
   flip:()=>w.g<0?tone(190,560,.16):tone(560,190,.16),
   empty:()=>tone(110,80,.16,'sawtooth',.07),
@@ -271,7 +339,7 @@ const snd={
 // ---------- flow ----------
 const metres=()=>Math.floor(w.x/40);
 function press(){
-  try{ac??=new(window.AudioContext||webkitAudioContext)();if(ac.state!=='running')ac.resume().catch(()=>{})}catch{}
+  wake();
   if(mode==='play'){
     if(flip(w)){if(test?.juice)w.ch=CELLS;snd.flip();puff(8,TEAL)}
     else{snd.empty();pulse('no')}
@@ -341,8 +409,11 @@ addEventListener('keydown',e=>{
   if(e.target===$('mute')&&/Space|Enter/.test(e.code))return;
   if(/^(Space|Enter|ArrowUp|ArrowDown)$/.test(e.code)){e.preventDefault();press()}
 });
-function label(){$('mute').textContent=muted?'Sound off':'Sound on';$('mute').setAttribute('aria-pressed',muted)}
-$('mute').addEventListener('click',()=>{muted=!muted;label();try{localStorage.setItem('flipside-mute',muted?'1':'0')}catch{}});label();
+function label(){$('mute').textContent=muted?'Sound off':musicOn?'Sound on':'Music off'}
+// One button, three settings: everything, effects only, silence
+$('mute').addEventListener('click',()=>{
+  if(muted){muted=false;musicOn=true}else if(musicOn)musicOn=false;else muted=true;
+  label();try{localStorage.setItem('flipside-mute',muted?'1':'0');localStorage.setItem('gravitronica-music',musicOn?'1':'0')}catch{}});label();
 function pulse(k){const e=$('cells');e.classList.remove('no','full');void e.offsetWidth;e.classList.add(k)}
 let last='';
 function hud(){
