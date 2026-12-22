@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Gravitronica</title>
-<meta name="claude:search" content="A one-button 2D endless runner. A small robot sprints between a neon green floor and a neon purple ceiling in deep space, drawn in pixel art. It runs on the floor, the ceiling or a middle track, and dodges bad bots that copy its flips and leaps black holes that drag it back. Every 500 m a new zone changes the colors and adds a hazard, and the only control reverses gravity. Each flip drains one battery cell, and running through glowing blue charging hoops refills it. Each zone has its own chiptune music. Similar to Gravity Guy or VVVVVV; plays with a tap, click or the space bar, and always lengthwise on a phone.">
+<meta name="claude:search" content="A one-button 2D endless runner. A small robot sprints between a neon green floor and a neon purple ceiling in deep space, drawn in pixel art. It runs on the floor, the ceiling or a middle track, and dodges bad bots that copy its flips and leaps black holes that drag it back. Every 500 m a new zone changes the colors and adds a twist, from black holes and portals to a blackout and a boss chase, and the only control reverses gravity. Each flip drains one battery cell, and running through glowing blue charging hoops refills it. Each zone has its own chiptune music. Similar to Gravity Guy or VVVVVV; plays with a tap, click or the space bar, and always lengthwise on a phone.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#03010c">
 <meta name="mobile-web-app-capable" content="yes">
@@ -50,18 +50,19 @@ canvas{display:block;width:100%;height:100%}
 #cells.low i.on{background:#ff3b5c;box-shadow:inset 0 4px #ffb0bc,inset 0 -4px #a01030}
 #cells.no{animation:no .25s steps(4)}@keyframes no{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 #cells.full{animation:full .35s}@keyframes full{40%{transform:scale(1.18)}}
-#mute{right:calc(var(--edge) + var(--sr))}#test{left:calc(var(--edge) + var(--sl))}#test[hidden],#lab[hidden]{display:none}
-#mute,#test,#lab button{position:fixed;bottom:calc(14px + var(--sb));min-width:44px;min-height:44px;padding:0 14px;border:2px solid var(--violet);background:var(--ink);color:var(--paper);font:600 16px "Pixelify Sans",monospace;cursor:pointer}
+#mute{right:calc(var(--edge) + var(--sr))}#test{left:calc(var(--edge) + var(--sl))}#over{left:50%;transform:translateX(-50%)}#test[hidden],#lab[hidden],#over[hidden]{display:none}
+#mute,#test,#over,#lab button{position:fixed;bottom:calc(14px + var(--sb));min-width:44px;min-height:44px;padding:0 14px;border:2px solid var(--violet);background:var(--ink);color:var(--paper);font:600 16px "Pixelify Sans",monospace;cursor:pointer}
 #lab{position:fixed;inset:0;display:grid;place-items:center;padding:calc(12px + var(--st)) calc(12px + var(--sr)) calc(12px + var(--sb)) calc(12px + var(--sl));background:rgba(3,1,12,.8);overflow:auto}
 #lab>div{width:min(720px,100%);background:var(--ink);border:solid;border-width:4px 0;border-color:var(--violet) transparent var(--green);padding:14px 16px}
 #lab h2{margin:0 0 10px;font:400 16px/1.3 var(--pix)}
-#zones{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px}
+#zones{display:grid;grid-template-columns:repeat(auto-fill,minmax(106px,1fr));gap:7px}
+#lab,#lab *{touch-action:pan-x pan-y!important}#zones button{font-size:14px;line-height:1.1}
 #lab button{position:static;border-color:#574a8c}#zones button{border-width:3px 2px;padding:0 6px}
 #zones button[aria-pressed=true]{background:#241a4a;outline:2px solid var(--line)}
 #lab label{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-right:18px;cursor:pointer}
 #lab input{width:20px;height:20px;accent-color:var(--line)}
 #lab p{margin:4px 0 0;display:flex;flex-wrap:wrap;gap:8px}
-#lab button:focus-visible,#test:focus-visible,#mute:focus-visible{outline:3px solid var(--line);outline-offset:2px}
+#over:focus-visible,#lab button:focus-visible,#test:focus-visible,#mute:focus-visible{outline:3px solid var(--line);outline-offset:2px}
 #card{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:16px;pointer-events:none}
 #card[hidden]{display:none}
 #card div{background:var(--ink);padding:24px 26px;border:solid;border-width:4px 0;border-color:var(--violet) transparent var(--green);max-width:min(450px,92vw)}
@@ -79,6 +80,7 @@ h1{margin:0;font:400 clamp(20px,5vw,30px)/1.25 var(--pix)}
 <div id="card" aria-live="polite"><div><h1 id="h">Gravitronica</h1><p id="p">One button reverses gravity. Every flip drains a cell, so run through the glowing hoops to recharge. New zones appear as you go.</p><strong id="go">Tap or press space to start</strong></div></div>
 </main>
 <button id="mute">Sound on</button>
+<button id="over" hidden>Start over</button>
 <button id="test" hidden>Test mode</button>
 <div id="lab" role="dialog" aria-labelledby="labh" hidden><div><h2 id="labh">Pick a zone to test</h2>
 <div id="zones"></div>
@@ -89,21 +91,33 @@ h1{margin:0;font:400 clamp(20px,5vw,30px)/1.25 var(--pix)}
 // Game rules only: no drawing. Units are world pixels; y = 0 is midway between the two cities.
 const HALF=120, R=17, GRAV=3200, CELLS=5;
 // Every 500 m is a new zone with its own colours and one new hazard. After the last, they repeat with everything mixed in.
+// Listed from easiest to hardest. SONGS and LOOK use the same order.
 const ZONE=20000,ZONES=[
   {name:'Launch deck'},
   {name:'Drone yard',adds:'drone',tip:'New: hovering drones'},
   {name:'Spike drift',adds:'float',tip:'New: floating spikes'},
+  {name:'Portal station',adds:'portal',tip:'New: portals swap your side for free'},
   {name:'Piston works',adds:'piston',tip:'New: pounding pistons'},
-  {name:'Laser core',adds:'laser',tip:'New: tall lasers, so flip early'},
   {name:'Skybridge',adds:'bridge',tip:'New: only the middle track crosses'},
+  {name:'Event horizon',adds:'hole',tip:'New: flip to leap over black holes'},
+  {name:'Low orbit',adds:'slot',tip:'New: weak gravity and midair gaps',only:['piston','drone','float']},
+  {name:'Laser core',adds:'laser',tip:'New: tall lasers, so flip early'},
+  {name:'Magnet alley',adds:'mag',tip:'New: you cannot flip on a magnet'},
+  {name:'Crumble run',adds:'crumble',tip:'New: the track breaks if you stay put'},
   {name:'Riot yard',adds:'bot',tip:'New: bad bots that copy your flips'},
-  {name:'Event horizon',adds:'hole',tip:'New: flip to leap over black holes'}];
+  {name:'Blackout',adds:'dark',tip:'New: every flip lights the way',only:['drone','float','portal','piston','laser']},
+  {name:'Mirror lab',adds:'twin',tip:'Orange hurts you, violet hurts your twin',only:[]},
+  {name:'The Warden',adds:'beam',tip:'Survive! Get off the glowing side',only:['piston','portal']}];
+// 'only' limits which earlier hazards a zone mixes in. These stars never leave their own zone:
+const HOME=['slot','twin','dark','beam'];
+const STAND=.9;  // seconds a crumbling track holds you
 const DECK=10;   // half the thickness of a middle track; both of its sides can be run on
 const LAG=.25;   // bad bots obey your gravity flips this many seconds late
-const zoneOf=x=>Math.max(0,Math.floor(x/ZONE));
+const zoneOf=x=>Math.max(0,Math.floor(x/ZONE)),starOf=x=>ZONES[zoneOf(x)%ZONES.length].adds;
+const inside=(list,x)=>list.some(q=>x+6>q.x&&x-6<q.x+q.w);
 const speed=x=>300+190*(1-Math.exp(-Math.max(0,x)/15000))+50*Math.min(1,Math.max(0,x/ZONE-ZONES.length)/5);
 const newWorld=()=>({x:0,y:HALF-R,vy:0,g:1,ch:CELLS,t:0,ground:true,dead:'',sparks:0,
-  pits:[],obs:[],gates:[],bits:[],decks:[],bots:[],turns:[],bg:1,gen:{x:560,lane:1,used:0,n:0}});
+  pits:[],obs:[],gates:[],bits:[],decks:[],bots:[],mags:[],frail:[],cr:0,broke:0,turns:[],bg:1,gen:{x:560,lane:1,used:0,n:0}});
 
 // Builds the course around a route that is always possible on one battery,
 // with at least one spare flip between hoops.
@@ -113,31 +127,31 @@ function generate(w){
     const sp=speed(G.x),z=zoneOf(G.x),line=(z+1)*ZONE;
     if(G.x+sp*2.3>line){ // clear run up to the zone line, which refills the battery on either side
       w.gates.push({x:line,lane:0,full:1,hit:0});G.used=0;G.fresh=1;G.x=line+sp*1.6;continue}
-    const has=k=>z>=ZONES.findIndex(q=>q.adds===k);
+    const zn=ZONES[z%ZONES.length],has=k=>z>=ZONES.findIndex(q=>q.adds===k)&&(!zn.only||zn.only.includes(k))&&!HOME.includes(k);
     const d=Math.min(1,G.n/50)*(.75+.25*(G.x/ZONE-z)); // each zone eases in a little
-    const X=G.x+sp*(1-.55*d+r()*.35);
-    const limit=G.n<14?3:4,star=ZONES[z%ZONES.length].adds,pick=star&&(G.fresh||r()<.35)?star:'';
+    const star=zn.adds,X=G.x+sp*(1-.55*d+r()*.35)*(star==='slot'?1.5:star==='dark'?1.2:1);
+    const limit=G.n<14?3:4,pick=star&&star!=='dark'&&(G.fresh||r()<(star==='beam'?.65:.35))?star:'';
     if(G.used>=limit||(!G.fresh&&G.used>=2&&r()<.28)){
-      if(G.n>8&&G.used<=3&&r()<.5)G.lane=-G.lane; // hoop on the other side: spend one to refill
-      const x=X+sp*.25;
+      if(G.n>8&&G.used<=3&&star!=='twin'&&r()<.5)G.lane=-G.lane; // hoop on the other side: spend one to refill
+      const x=X+sp*(star==='slot'?.6:.25);
       w.gates.push({x,lane:G.lane,hit:0});
       G.used=0;G.x=x+50;
-    }else if(!G.fresh&&!pick&&G.x>9000&&r()<.13&&G.x+sp*5.5<line)deck(w,X,sp,d,limit,line,has('bridge')&&r()<.4);
+    }else if(star==='twin'){ // hazards are meant for one of the two robots
+      const who=r()<.5?1:2,far=!G.fresh&&r()<.28,k=r()<.55?'spikes':r()<.7?'tank':'laser';
+      const at=w.obs.length;G.x=hazard(w,k,X,(who===1)!==far?G.lane:-G.lane,sp,d);w.obs[at].who=who;
+      if(!far){if(k!=='laser'&&r()<.35)w.bits.push({x:X+sp*.02,y:0,hit:0});G.lane=-G.lane;G.used++}
+    }else if(!G.fresh&&!pick&&!zn.only&&G.x>9000&&r()<.13&&G.x+sp*5.5<line)deck(w,X,sp,d,limit,line,has('bridge')&&r()<.4);
     else if(pick==='bridge'&&G.x+sp*5.5<line)deck(w,X,sp,d,limit,line,true);
     else if(pick==='drone'||pick==='float')G.x=floating(w,pick,X,d);
     else if(pick||G.n<3||r()<.7){
       const k=pick&&pick!=='bridge'?pick:(G.n===0?'pit':kind(has));
-      const far=k==='hole'&&!G.fresh&&r()<.25; // a hole on the other side drags you over to it for free
-      G.x=hazard(w,k,X,far?-G.lane:G.lane,sp,d);
-      if(k==='hole'){if(far)G.lane=-G.lane;else G.used++;G.fresh=0;G.n++;continue}
-      if(G.n>1&&k!=='laser'&&k!=='bot'&&r()<.4)w.bits.push({x:X+sp*.02,y:0,hit:0});
-      G.lane=-G.lane;G.used++;
+      place(w,k,X,!G.fresh&&(k==='hole'||k==='mag')&&r()<.25,sp,d,limit);
     }else if(has('drone')&&r()<.5)G.x=floating(w,has('float')&&r()<.5?'float':'drone',X,d);
-    else{const k=kind(has);G.x=hazard(w,k,X,-G.lane,sp,d);if(k==='hole')G.lane=-G.lane}
+    else place(w,kind(has),X,true,sp,d,limit);
     G.fresh=0;G.n++;
   }
   const old=w.x-900;
-  for(const k of['pits','obs','gates','bits','decks','bots'])if(w[k][0]&&w[k][0].x+(w[k][0].w||0)<old)w[k].shift();
+  for(const k of['pits','obs','gates','bits','decks','bots','mags','frail'])if(w[k][0]&&w[k][0].x+(w[k][0].w||0)<old)w[k].shift();
 }
 // A middle track. Both halves of the corridor get mirrored hazards, so either side is fair;
 // only the sparks differ. A bridge also removes the floor and ceiling for a while.
@@ -160,7 +174,31 @@ function deck(w,X,sp,d,limit,line,bridge){
   }
   w.decks.push({x:X,w:x-X});G.x=x;
 }
+// Puts one hazard down and works out where the safe route goes next.
+// far: it's on the side the route isn't using, so it only punishes needless flips.
+function place(w,k,X,far,sp,d,limit){
+  const G=w.gen,r=Math.random,L=far?-G.lane:G.lane;
+  if(k==='crumble'&&G.used>limit-2)k='spikes';
+  if(k==='crumble'){ // hop side to side, then a hoop on both sides
+    const len=sp*(1.4+r());w.frail.push({x:X,w:len});
+    const x=X+len+sp*.35;for(const lane of[1,-1])w.gates.push({x,lane,hit:0,tight:1});
+    G.used=0;G.x=x+30;return}
+  if(k==='portal'){w.obs.push({k,x:X,w:30,h:0,lane:0});G.x=X+30+sp*.1;G.lane=-G.lane;return} // a free side change
+  if(k==='mag'){ // choose your side before it starts
+    const len=sp*(1.1+r()*.8);w.mags.push({x:X,w:len});
+    for(let x=X+sp*.3;x<X+len-sp*.35;x+=sp*.75){
+      if(r()<.5)w.pits.push({x,w:sp*.3,lane:L});else w.obs.push({k:'spikes',x,w:66,h:34,lane:L})}
+    G.x=X+len;if(!far){G.lane=-G.lane;G.used++}return}
+  G.x=hazard(w,k,X,L,sp,d);
+  if(k==='hole'){if(far)G.lane=-G.lane;else G.used++;return}
+  if(far)return;
+  if(G.n>1&&!['laser','bot','slot','beam'].includes(k)&&r()<.4)w.bits.push({x:X+sp*.02,y:0,hit:0});
+  G.lane=-G.lane;G.used++;
+}
 function kind(has){
+  if(has('portal')&&Math.random()<.12)return'portal';
+  if(has('mag')&&Math.random()<.12)return'mag';
+  if(has('crumble')&&Math.random()<.1)return'crumble';
   if(has('hole')&&Math.random()<.14)return'hole';
   if(has('bot')&&Math.random()<.14)return'bot';
   if(has('laser')&&Math.random()<.14)return'laser';
@@ -170,6 +208,8 @@ function kind(has){
 function hazard(w,k,X,lane,sp,d){
   const add=(ww,h)=>{w.obs.push({k,x:X,w:ww,h,lane});return X+ww};
   if(k==='pit'){const len=sp*(.4+Math.random()*.4);w.pits.push({x:X,w:len,lane});return X+len}
+  if(k==='slot'){for(const l of[1,-1])w.obs.push({k,x:X,w:16,h:50,lane:l});return X+16}
+  if(k==='beam'){X+=sp*.15;return add(sp*.45,58)}
   if(k==='hole'){if(Math.random()<.5)w.bits.push({x:X+26,y:-lane*20,hit:0});add(52,56);return X+52+sp*.4}
   if(k==='bot'){ // always on your side of the corridor, because it follows your gravity
     X+=sp*.25;const n=Math.random()<d*.5?2:1;
@@ -184,18 +224,22 @@ function floating(w,k,X,d){
 }
 const pistonH=(o,t)=>24+56*(.5+.5*Math.sin(t*5+o.x));
 const droneY=(o,t)=>Math.sin(t*3+o.x)*16;
-function flip(w){if(w.ch<1)return false;w.ch--;w.g=-w.g;w.vy*=.3;w.ground=false;w.turns.push({t:w.t+LAG,g:w.g});return true}
+const stuck=w=>w.ground&&Math.abs(w.y)>HALF-R-2&&inside(w.mags,w.x);
+function flip(w){if(w.ch<1||stuck(w))return false;w.ch--;w.g=-w.g;w.vy*=.3;w.ground=false;w.turns.push({t:w.t+LAG,g:w.g});return true}
 function step(w,dt){
   const ev=[];
-  const half=w.y>0?1:-1,x0=w.x;w.t+=dt;w.x+=speed(w.x)*dt;w.vy+=w.g*GRAV*dt;w.y+=w.vy*dt;
+  const half=w.y>0?1:-1,x0=w.x;w.t+=dt;w.x+=speed(w.x)*dt;const grav=GRAV*(starOf(w.x)==='slot'?.25:1);w.vy+=w.g*grav*dt;w.y+=w.vy*dt;
   const side=w.y>0?1:-1,deep=Math.abs(w.y)+R-HALF;
   const was=w.ground;w.ground=false;
+  // Crumbling track: it gives way under one long stay, and holds again once you've been across
+  if(!inside(w.frail,w.x)||(w.broke&&w.broke!==side)){w.cr=0;w.broke=0}
+  else if(!w.broke){w.cr=was?w.cr+dt:0;if(w.cr>STAND)w.broke=side}
   if(deep>=0){
-    const pit=w.pits.some(p=>p.lane===side&&w.x-6>p.x&&w.x+6<p.x+p.w);
+    const pit=w.broke===side||w.pits.some(p=>p.lane===side&&w.x-6>p.x&&w.x+6<p.x+p.w);
     if(!pit){
       if(deep>18)w.dead='wall';
       else{w.y=side*(HALF-R);if(w.vy*side>0){if(!was&&w.vy*side>300)ev.push('land');w.vy=0}w.ground=w.g===side}
-    }else if(deep>95)w.dead='fall';
+    }else if(deep>95)w.dead=w.broke?'crumble':'fall';
   }
   // Middle track: stay in the half you came in on. Its nose nudges you aside instead of killing you.
   if(w.decks.some(q=>w.x+6>q.x&&w.x-6<q.x+q.w)&&w.y*half<DECK+R){
@@ -205,13 +249,17 @@ function step(w,dt){
   }
   while(w.turns.length&&w.turns[0].t<=w.t)w.bg=w.turns.shift().g;
   for(const b of w.bots){
-    b.vy+=w.bg*GRAV*dt;b.y+=b.vy*dt;
+    b.vy+=w.bg*grav*dt;b.y+=b.vy*dt;
     const s=b.y>0?1:-1,over=Math.abs(b.y)+R-HALF;
     if(over>=0&&over<=20&&!w.pits.some(p=>p.lane===s&&b.x-6>p.x&&b.x+6<p.x+p.w)){b.y=s*(HALF-R);if(b.vy*s>0)b.vy=0}
     if(Math.abs(b.x-w.x)<23&&Math.abs(b.y-w.y)<26)w.dead='bot';
   }
   for(const o of w.obs){
     if(o.x>w.x+12||o.x+o.w<w.x-12)continue;
+    if(o.k==='portal'){
+      const at=o.x+15;
+      if(x0<at&&w.x>=at&&Math.abs(w.y)>34){w.y=-w.y;w.vy=-w.vy;w.g=-w.g;w.turns.push({t:w.t+LAG,g:w.g});ev.push('warp')}
+      continue}
     if(o.k==='hole'){
       // Touch it and you're gone. Pass its centre and it wins: your gravity turns back toward it.
       const hx=o.x+26;
@@ -220,7 +268,7 @@ function step(w,dt){
       continue}
     const h=o.k==='piston'?pistonH(o,w.t):o.h,cy=o.k==='drone'?droneY(o,w.t):o.deck?o.lane*(DECK+h/2):o.lane?o.lane*(HALF-h/2):0;
     let left=o.x,right=o.x+o.w;if(o.k==='spikes'||o.k==='float'){left+=6;right-=6}
-    if(w.x+11>left&&w.x-11<right&&Math.abs(w.y-cy)<h/2+12)w.dead=o.k;
+    if(w.x+11>left&&w.x-11<right&&Math.abs((o.who===2?-w.y:w.y)-cy)<h/2+12)w.dead=o.who===2?'twin':o.k;
   }
   for(const g of w.gates)if(!g.hit&&Math.abs(g.x-w.x)<16&&(g.full||Math.abs(w.y-g.lane*(HALF-44))<(g.tight?54:48))){g.hit=w.t;w.ch=CELLS;ev.push('charge')}
   for(const b of w.bits)if(!b.hit&&Math.abs(b.x-w.x)<30&&Math.abs(w.y-b.y)<32){b.hit=w.t;w.sparks++;w.ch=Math.min(CELLS,w.ch+1);ev.push('spark')}
@@ -236,11 +284,18 @@ const SONGS=[
  {bpm:138,key:0, chords:[0,5,2,6],a:'4--2--4-7---4---5--4--2-4-------',b:'7-7-4-7-9-7-4-2-4-4-2-4-7-------',bass:'0.0.7.0.0.0.7.0.',kick:'x...x...x...x...',snare:'....x.......x...',hat:'..x...x...x...x.'},
  {bpm:132,key:-2,chords:[0,0,5,6],a:'0..0..4.0..0..2.0..0..4.7.5.4.2.',b:'7..7..4.7..9..7.7..5..4.2.4.5.4.',bass:'0..0..7.0..0..7.',kick:'x..x....x..x....',snare:'....x.......x..x',hat:'x.x.x.x.x.x.x.x.'},
  {bpm:144,key:3, chords:[0,3,5,4],a:'0-2-4-7-4-2-0---4-5-4-2-4-------',b:'7-4-2-4-9-7-4-7-b-9-7-4-7-------',bass:'0.7.0.7.0.7.0.7.',kick:'x...x...x...x.x.',snare:'....x.......x...',hat:'..x...x...x...x.'},
+ {bpm:140,key:2, chords:[0,3,6,4],a:'0.7.2.9.4.b.2.9.0.7.4.b.7-------',b:'b.4.9.2.7.0.9.2.b.4.7.0.4-------',bass:'0..7..0..7..0.7.',kick:'x...x...x...x...',snare:'....x.......x...',hat:'..x...x...x..xx.',scale:[0,2,3,5,7,9,10]},
  {bpm:126,key:-5,chords:[0,0,3,4],a:'0.0.4...0.0.5...0.0.4.5.4.2.0...',b:'7---5---4---2---4-5-4-2-0-------',bass:'0.00..0.0.00..7.',kick:'x..x..x.x..x..x.',snare:'....x..x....x...',hat:'x...x...x...x.x.'},
- {bpm:150,key:2, chords:[0,6,5,6],a:'7.7.7.5.4.5.7...9.9.9.7.5.7.9...',b:'b---9-7-9---7-5-7-5-4-2-4-------',bass:'0000700000007000',kick:'x...x...x...x...',snare:'....x.......x.xx',hat:'x.xxx.xxx.xxx.xx'},
  {bpm:128,key:5, chords:[2,6,0,5],a:'4-------7-----5-4---2---4-------',b:'9-----7-4-------5---4---2-------',bass:'0-----7-0-----7-',kick:'x.......x.x.....',snare:'....x.......x...',hat:'..x...x...x...x.'},
+ {bpm:120,key:-3,chords:[0,5,3,4],a:'0---4---7---4---8---7---4-------',b:'b---9---7---4---5---4---1-------',bass:'0--0--0-0--0--7-',kick:'x.....x...x.....',snare:'....x.......x...',hat:'..x...x...x...x.',scale:[0,2,3,5,7,8,11],bend:1},
+ {bpm:104,key:0, chords:[0,1,0,4],a:'0-----4-----7---b-----9---7-----',b:'7-------b-----9-6-------4-------',bass:'0-------7-------',kick:'x...............',snare:'........x.......',hat:'....x.......x...',scale:[0,2,4,6,7,9,11]},
+ {bpm:150,key:2, chords:[0,6,5,6],a:'7.7.7.5.4.5.7...9.9.9.7.5.7.9...',b:'b---9-7-9---7-5-7-5-4-2-4-------',bass:'0000700000007000',kick:'x...x...x...x...',snare:'....x.......x.xx',hat:'x.xxx.xxx.xxx.xx'},
+ {bpm:130,key:-1,chords:[0,0,6,5],a:'0.0.0.0.7.7.7.7.0.0.0.0.5.5.4.4.',b:'7-------0-------5-------4-------',bass:'0.0.0.0.7.7.7.7.',kick:'x...x...x.x.x...',snare:'....x.......x...',hat:'..xx..xx..xx..xx'},
+ {bpm:146,key:1, chords:[0,6,5,4],a:'b.9.7.5.4.2.0...9.7.5.4.2.0.4...',b:'7.5.4.2.5.4.2.0.4.2.0.2.4---7---',bass:'7.5.4.2.0...0.0.',kick:'x..x..x...x.x...',snare:'....x.......x.x.',hat:'x.x.x.x.x.x.x.x.'},
  {bpm:152,key:-4,chords:[0,1,0,6],a:'0.0.1.0.4.0.1.0.0.0.1.0.7.5.4.1.',b:'7-7-8-7-4-4-5-4-7-7-8-7-b-------',bass:'0.0.0.7.0.0.7.0.',kick:'x...x...x...x...',snare:'..x...x...x...x.',hat:'x.x.x.x.x.x.x.x.',scale:[0,1,3,5,7,8,10]},
- {bpm:120,key:-3,chords:[0,5,3,4],a:'0---4---7---4---8---7---4-------',b:'b---9---7---4---5---4---1-------',bass:'0--0--0-0--0--7-',kick:'x.....x...x.....',snare:'....x.......x...',hat:'..x...x...x...x.',scale:[0,2,3,5,7,8,11],bend:1}
+ {bpm:112,key:-4,chords:[0,1,0,3],a:'0-------....4---5---4-------....',b:'7---------5-4---2-------0-------',bass:'0---....0---....',kick:'x..x....x..x....',snare:'............x...',hat:'......x.......x.',scale:[0,1,3,5,7,8,10]},
+ {bpm:136,key:4, chords:[0,5,3,6],a:'0-4-7-4-2-5-9-5-4-7-b-7-4-2-0---',b:'b-7-4-7-9-6-2-6-7-4-0-4-7-9-b---',bass:'0.7.0.7.7.0.7.0.',kick:'x...x...x...x...',snare:'....x..xx..x....',hat:'x..x..x..x..x..x'},
+ {bpm:160,key:-2,chords:[0,5,3,4],a:'0.0.0.5-4-0.0.0.8-7-4-1-0-------',b:'7-8-7-5-4-5-4-1-0-1-4-5-7---b---',bass:'0.000.000.000.00',kick:'x.x.x.x.x.x.x.x.',snare:'....x.......x.xx',hat:'x.xxx.xxx.xxx.xx',scale:[0,2,3,5,7,8,11]}
 ];
 const MUSIC={
   waves:new WeakMap(),
@@ -287,6 +342,8 @@ const TEAL='#22d8ff',PAPER='#f6f4ff',RED='#ff3b5c';
 let W=800,S=1,K=2,px=180,mode='ready',w=newWorld(),lockUntil=0,best=0,muted=false;
 let zone=0,banner=0;
 const zoneName=z=>ZONES[z%ZONES.length].name+(z>=ZONES.length?` ${Math.floor(z/ZONES.length)+1}`:'');
+let from=0;try{from=Math.max(0,parseInt(localStorage.getItem('gravitronica-zone'))||0)}catch{} // the zone a new try starts in
+function mark(z){from=z;try{localStorage.setItem('gravitronica-zone',z)}catch{}}
 let test=null,hurt=0; // test mode: {z,stay,god,juice}. Hidden from players: 5 quick taps on the battery, the T key, or #test in the address
 let unlocked=false,taps=[];try{unlocked=localStorage.getItem('gravitronica-test')==='1'}catch{}
 let parts=[],shake=0,sy=1,squash=0,trail=[],hinted=true;
@@ -333,6 +390,9 @@ const snd={
   spark:()=>{tone(900,1300,.09,'triangle',.1);tone(1300,1800,.1,'triangle',.08,.06)},
   charge:()=>[392,523,659,784].forEach((f,i)=>tone(f,f*1.02,.13,'triangle',.11,i*.055)),
   zone:()=>[262,392,523,659,1047].forEach((f,i)=>tone(f,f,.2,'square',.05,.1+i*.09)),
+  warp:()=>{tone(300,1400,.12,'triangle',.12);tone(1400,500,.16,'triangle',.1,.1)},
+  stuck:()=>{tone(140,120,.09,'square',.07);tone(95,90,.14,'square',.07,.07)},
+  zap:()=>{tone(1200,90,.4,'sawtooth',.08);tone(80,50,.4,'square',.07)},
   dead:()=>{tone(420,50,.5,'sawtooth',.08);tone(160,40,.4,'square',.06)}
 };
 
@@ -341,7 +401,9 @@ const metres=()=>Math.floor(w.x/40);
 function press(){
   wake();
   if(mode==='play'){
-    if(flip(w)){if(test?.juice)w.ch=CELLS;snd.flip();puff(8,TEAL)}
+    const held=stuck(w)&&w.ch>0;
+    if(flip(w)){flash=1;if(test?.juice)w.ch=CELLS;snd.flip();puff(8,TEAL)}
+    else if(held){snd.stuck();puff(6,'#f4f6ff')}
     else{snd.empty();pulse('no')}
   }else if(mode==='pause'){mode='play';$('card').hidden=true}
   else if(performance.now()>lockUntil){
@@ -351,14 +413,14 @@ function press(){
   hud();
 }
 function enter(z){ // recolour the frame of the game to match the zone
-  zone=z;banner=0;const st=document.documentElement.style,k=LOOK[z%LOOK.length];
+  zone=z;banner=0;setTimeout(()=>art(z+1),1200);const st=document.documentElement.style,k=LOOK[z%LOOK.length];
   st.setProperty('--green',k.floor.c[z%LOOK.length?6:2]);st.setProperty('--violet',k.ceil.c[z%LOOK.length?6:2]);
 }
-// A new run: from 0 m, or from the start of the zone being tested.
+// A new try: from the start of the zone you reached, or the one being tested.
 function fresh(){
-  w=newWorld();parts=[];trail=[];sy=1;const z=test?test.z:0;
+  const kept=!test&&from?w.sparks:0;w=newWorld();w.sparks=kept;parts=[];trail=[];gone=[];sy=1;bossY=0;const z=test?test.z:from;
   if(z){w.x=z*ZONE+1;Object.assign(w.gen,{x:w.x+speed(w.x)*1.4,n:z*30,fresh:1})}
-  generate(w);enter(z);if(test)banner=1.6;
+  generate(w);enter(z);if(test||z)banner=1.6;
 }
 function lab(open){
   pause();$('lab').hidden=!open;if(!open){box.focus({preventScroll:true});return}
@@ -379,12 +441,14 @@ $('cells').addEventListener('pointerdown',e=>{
   taps=[];unlocked=!unlocked;try{localStorage.setItem('gravitronica-test',unlocked?'1':'0')}catch{}
   pulse(unlocked?'full':'no');if(!unlocked&&test)normal();hud();
 });
-function normal(){test=null;fresh();lab(false);mode='ready';show('Gravitronica','Back to the normal game, from 0 m.','Tap or press space to start');hud()}
+const greet=()=>from?`Carry on from ${zoneName(from)}, ${from*ZONE/40} m in.`:'One button reverses gravity. Every flip drains a cell, so run through the glowing hoops to recharge. New zones appear as you go.';
+$('over').addEventListener('click',()=>{mark(0);w.sparks=0;fresh();mode='play';$('card').hidden=true;box.focus({preventScroll:true});hud()});
+function normal(){test=null;fresh();lab(false);mode='ready';show('Gravitronica',greet(),'Tap or press space to start');hud()}
 $('quit').addEventListener('click',normal);
 // "Can't crash": shrug off the hit and get put back on the track
 function survive(){
   const s=w.y>0?1:-1;if(Math.abs(w.y)>HALF-R){w.y=s*(HALF-R);w.vy=0}
-  w.dead='';if(hurt<=0){hurt=.6;snd.empty();puff(12,RED);shake=calm.matches?0:6}
+  w.dead='';w.broke=0;w.cr=0;if(hurt<=0){hurt=.6;snd.empty();puff(12,RED);shake=calm.matches?0:6}
 }
 const words=t=>matchMedia('(pointer:coarse)').matches?t.replace(' or press space',''):t; // phones only tap
 function show(h,p,go){$('h').textContent=h;$('p').textContent=p;$('go').textContent=words(go);$('card').hidden=false}
@@ -392,8 +456,9 @@ function die(){
   mode='dead';lockUntil=performance.now()+500;shake=calm.matches?0:12;snd.dead();puff(26,PAPER);
   const m=metres(),rec=!test&&m>best;if(rec){best=m;try{localStorage.setItem('flipside-best',best)}catch{}}
   const why=w.ch===0?'Your flipper was empty. Save a cell for the next hoop.':
-    {fall:'You fell through a gap in the track.',float:'You hit the floating spikes.',piston:'A piston caught you.',laser:'You touched a laser.',hole:'The black hole got you. Flip sooner to leap over it.',bot:'A bad bot got you. They copy your flips a beat late, so flip just before you reach them.',wall:'You clipped the edge of the track.',spikes:'You hit the spikes.',tank:'You ran into a power block.',drone:'You flipped into a drone.'}[w.dead];
-  show(test?'Test crash':rec?`New best: ${m} m`:`${m} m`,test?why:`${why} ${zoneName(zone+1)} was ${Math.max(1,(zone+1)*500-m)} m away.`,'Tap or press space to retry');
+    {fall:'You fell through a gap in the track.',float:'You hit the floating spikes.',piston:'A piston caught you.',laser:'You touched a laser.',twin:'Your twin was hit. Violet hazards are for the violet robot.',slot:'You clipped a pillar. Flip a little before it and drift through the middle.',
+     crumble:'The track crumbled under you. Keep switching sides.',beam:"The Warden's beam got you. Leave the side that starts to glow.",hole:'The black hole got you. Flip sooner to leap over it.',bot:'A bad bot got you. They copy your flips a beat late, so flip just before you reach them.',wall:'You clipped the edge of the track.',spikes:'You hit the spikes.',tank:'You ran into a power block.',drone:'You flipped into a drone.'}[w.dead];
+  show(test?'Test crash':rec?`New best: ${m} m`:`${m} m`,test||zone?`${why} You'll carry on from the start of ${zoneName(zone)}.`:`${why} ${zoneName(zone+1)} was ${Math.max(1,(zone+1)*ZONE/40-m)} m away.`,'Tap or press space to retry');
 }
 function pause(){if(mode==='play'){mode='pause';show('Paused','Your run is right where you left it.','Tap or press space to continue')}}
 $('go').textContent=words($('go').textContent);
@@ -404,7 +469,7 @@ box.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();box
 addEventListener('keydown',e=>{
   if(!$('lab').hidden){if(e.code==='Escape')lab(false);return}
   if(e.code==='KeyT'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();lab(true);return}
-  if(e.target===$('test')&&/Space|Enter/.test(e.code))return;
+  if((e.target===$('test')||e.target===$('over'))&&/Space|Enter/.test(e.code))return;
   if(e.repeat){if(e.code==='Space')e.preventDefault();return}
   if(e.target===$('mute')&&/Space|Enter/.test(e.code))return;
   if(/^(Space|Enter|ArrowUp|ArrowDown)$/.test(e.code)){e.preventDefault();press()}
@@ -417,8 +482,8 @@ $('mute').addEventListener('click',()=>{
 function pulse(k){const e=$('cells');e.classList.remove('no','full');void e.offsetWidth;e.classList.add(k)}
 let last='';
 function hud(){
-  const k=[metres(),w.ch,w.sparks,best,mode,test?.z,unlocked].join();if(k===last)return;last=k;
-  $('dist').textContent=metres()+' m';$('bar').style.width=(w.x/ZONE%1*100)+'%';$('best').textContent=test?'test mode':best?`best ${best} m`:'';$('test').hidden=!test&&(mode==='play'||!unlocked&&location.hash!=='#test');$('test').textContent=test?'Change zone':'Test mode';$('sparks').textContent=w.sparks;
+  const k=[metres(),w.ch,w.sparks,best,mode,test?.z,unlocked,from].join();if(k===last)return;last=k;
+  $('dist').textContent=metres()+' m';$('bar').style.width=(w.x/ZONE%1*100)+'%';$('best').textContent=test?'test mode':best?`best ${best} m`:'';$('over').hidden=!!test||mode==='play'||!from;$('test').hidden=!test&&(mode==='play'||!unlocked&&location.hash!=='#test');$('test').textContent=test?'Change zone':'Test mode';$('sparks').textContent=w.sparks;
   [...$('cells').children].forEach((e,i)=>e.classList.toggle('on',i<w.ch));
   $('cells').classList.toggle('low',w.ch<2);$('cells').setAttribute('aria-label',`Gravity flipper charge: ${w.ch} of ${CELLS}`);
 }
@@ -440,11 +505,18 @@ const LOOK=[ // floor, ceiling, floor hazards, ceiling hazards, streaks
    hot:[['#ffe08a','#ffa726','#f26a10','#c43c08','#7a1c04'],['#ffe6ff','#d884ff','#9a3cf5','#5a1cb8','#2c0a6c']],bg:['110,70,220','80,110,210','130,60,210']},
   {floor:ramp(322),ceil:ramp(222),hot:[hot4(44),hot4(44)],bg:['200,50,150','60,90,220','150,50,190']},
   {floor:ramp(30),ceil:ramp(352),hot:[hot4(285),hot4(285)],bg:['210,90,40','190,50,60','150,60,90']},
+  {floor:ramp(158),ceil:ramp(318),hot:[hot4(38),hot4(38)],bg:['50,170,130','190,60,160','70,120,170']},
   {floor:ramp(262),ceil:ramp(152),hot:[hot4(18),hot4(18)],bg:['50,170,120','100,70,220','40,130,140']},
-  {floor:ramp(2),ceil:ramp(46),hot:[hot4(312),hot4(312)],bg:['200,50,50','190,150,50','160,50,110']},
   {floor:ramp(212,.22),ceil:ramp(232,.38),hot:[hot4(8),hot4(8)],bg:['120,140,180','90,100,150','150,160,190']},
+  {floor:ramp(287),ceil:ramp(205,.6),hot:[hot4(34),hot4(34)],bg:['150,60,190','60,110,170','190,90,120']},
+  {floor:ramp(48,.4),ceil:ramp(222,.55),hot:[hot4(338),hot4(338)],bg:['120,130,190','170,160,120','80,100,170']},
+  {floor:ramp(2),ceil:ramp(46),hot:[hot4(312),hot4(312)],bg:['200,50,50','190,150,50','160,50,110']},
+  {floor:ramp(0),ceil:ramp(218),hot:[hot4(50),hot4(50)],bg:['200,50,60','50,90,210','120,60,150']},
+  {floor:ramp(27,.65),ceil:ramp(345,.45),hot:[hot4(86),hot4(86)],bg:['170,110,60','150,70,80','110,90,70']},
   {floor:ramp(76),ceil:ramp(14),hot:[hot4(276),hot4(276)],bg:['140,170,40','190,80,40','120,60,160']},
-  {floor:ramp(287),ceil:ramp(205,.6),hot:[hot4(34),hot4(34)],bg:['150,60,190','60,110,170','190,90,120']}
+  {floor:ramp(242,.45),ceil:ramp(272,.45),hot:[hot4(12),hot4(12)],bg:['60,60,120','70,50,120','50,60,100']},
+  {floor:ramp(188,.3),ceil:ramp(188,.3),hot:[hot4(24),hot4(276)],bg:['200,110,50','130,70,210','80,130,140']},
+  {floor:ramp(354),ceil:ramp(354),hot:[hot4(48),hot4(48)],bg:['210,40,50','160,30,60','190,70,40']}
 ];
 const TW=384,TH=32;
 function slab(C,seed){const r=seeded(seed);return make(TW,TH,(p,q)=>{
@@ -522,13 +594,14 @@ const cache=[];
 function art(z){z%=LOOK.length;return cache[z]??=(k=>{
   const side=(m,i)=>({...m,slab:slab(m.c,i?4242:77),hot:k.hot[i],spike:spikeSprite(k.hot[i],!!i,m.c),block:block(k.hot[i][2],k.hot[i][3],k.hot[i][4],k.hot[i][0])});
   return{1:side(k.floor,0),'-1':side(k.ceil,1),float:floatSprite(k.hot[0],k.ceil.c),bg:[streaks(91,95,k.bg,.5),streaks(317,42,k.bg,.95)]}})(LOOK[z])}
-LOOK.forEach((_,z)=>art(z));
+art(0);setTimeout(()=>art(1),400); // the rest are drawn one zone ahead, in enter()
 const DRONE=sprite([
 '..mmmmm....mmmmm..','....k........k....','...pppppppppppp...','..pPPPPPPPPPPPPp..','.pPPkkkkkkkkkkPPp.','.pPkkhhkkkkhhkkPp.','.pPkkhhkkkkhhkkPp.','.pPPkkkkkkkkkkPPp.','..pPPPPPPPPPPPPp..','...pppppppppppp...','....p..p..p..p....','....h........h....'],
 {m:'#ffd0f0',k:'#1a0320',p:'#ff4fa8',P:'#a01868',h:'#ffe45c'});
-const BOT=sprite([
+const BOTMAP=[
 '.......o.........','.......w.........','.....wwwwwwwww...','....wwwwwwwwwww..','....wwkkkkkkkkw..','....wskkkkkkkkw..','....wskkkkkkkkw..','....sskkkkkkkks..','.....sssssssss...','.....ooooooo.....','.....wwwwwws.....','.....wwwwwws.....','.....swwwwss.....','.....sssssss.....'],
-{o:'#ff7a1c',w:'#f6f4ff',s:'#a7a0d8',k:'#140a30'});
+BOTPAL={o:'#ff7a1c',w:'#f6f4ff',s:'#a7a0d8',k:'#140a30'};
+const BOT=sprite(BOTMAP,BOTPAL),BOT2=sprite(BOTMAP,{o:'#c06bff',w:'#d9b8ff',s:'#8a5ad0',k:'#1c0830'});
 const BAD=sprite([
 '.r...........r.','.rr.........rr.','..rrrrrrrrrrr..','.rrRRRRRRRRRrr.','.rRkkkkkkkkkRr.','.rRkyykkkyykRr.','.rRkkyykyykkRr.','.rRkkkkkkkkkRr.','.rrRwkwkwkwRrr.','..rrrrrrrrrrr..','...RRRRRRRRR...','.rrRRkRRRkRRrr.','.r.RRRRRRRRR.r.','...rrrrrrrrr...'],
 {r:'#ff4d5e',R:'#8d1230',k:'#1a0310',y:'#ffe45c',w:'#ffd9de'});
@@ -548,6 +621,75 @@ function blackHole(o,x,H){
   for(let i=0;i<5;i++){const a=t*6+i*.35;box1(rnd(x+Math.cos(a)*11),rnd(y+Math.sin(a)*11),2,2,H[0])}
   ring(true);
 }
+function portal(x){
+  for(const s of[1,-1]){const y=s*38,t=w.t*5*s;
+    for(let j=-17;j<=17;j++){const h=Math.sqrt(1-(j/18)**2)*8|0;box1(x-h,y+j,h*2+1,1,'#2a0830')}
+    for(let i=0;i<40;i++){const q=i/40,a=t+q*11;box1(rnd(x+Math.cos(a)*8*q),rnd(y+Math.sin(a)*17*q),1,1,i%3?'#ff5ad0':'#ffe45c')}
+    for(let i=0;i<72;i++){const a=i/72*Math.PI*2,k=Math.sin(a*2+t)>.3;box1(rnd(x+Math.cos(a)*10),rnd(y+Math.sin(a)*20),2,2,k?'#ffd0f4':'#ff5ad0')}}
+  for(let j=-14;j<14;j+=5)box1(x,j+mod(rnd(w.t*20),5),1,2,'#8a3a80');
+}
+function magnet(q,cam){
+  if(rnd((q.x+q.w)/2)<cam-4||rnd(q.x/2)>cam+lo.width+4)return;
+  for(const s of[1,-1]){
+    // plates stop at gaps, so a gap never looks safe
+    let from=q.x;const runs=[];for(const g of w.pits)if(g.lane===s&&g.x>=q.x&&g.x<q.x+q.w){runs.push([from,g.x]);from=g.x+g.w}
+    runs.push([from,q.x+q.w]);for(const[u,v]of runs)plate(s,Math.max(-4,rnd(u/2)-cam),Math.min(lo.width+4,rnd(v/2)-cam),cam,art(zoneOf(q.x))[s].c);
+  }
+}
+function plate(s,a,b,cam,C){
+  if(b<=a)return;
+  {c.save();c.scale(1,s);
+    box1(a,EDGE,b-a,9,'#5b6072');box1(a,EDGE,b-a,2,'#f4f6ff');box1(a,EDGE+2,b-a,3,'#b9c0d4');
+    for(let x=a+mod(-(a+cam),14);x<b-8;x+=14){box1(x,EDGE+4,9,2,C[2]);box1(x,EDGE+6,2,3,C[2]);box1(x+7,EDGE+6,2,3,'#ffffff');
+      const u=mod(w.t*1.6+x*.03,1);c.globalAlpha=.7*(1-u);const y=EDGE-3-rnd((1-u)*12);box1(x+2,y,2,1,C[1]);box1(x+3,y+1,3,1,C[1]);box1(x+5,y,2,1,C[1]);c.globalAlpha=1}
+    c.restore()}
+}
+function crumble(q,cam){
+  const a=Math.max(-4,rnd(q.x/2)-cam),b=Math.min(lo.width+4,rnd((q.x+q.w)/2)-cam);if(b<a)return;
+  for(const s of[1,-1]){c.save();c.scale(1,s);const H=art(zoneOf(q.x))[1].hot;
+    for(let x=a+mod(-(a+cam),9);x<b;x+=9){const k=hash((x+cam)*.37+s);box1(x,EDGE,1,4+k*14|0,'#03010c');box1(x+1,EDGE+5,3+k*4|0,1,'#03010c');box1(x-2,EDGE+10,3,1,'#03010c');if(k>.5)box1(x+3,EDGE,3,2,'#03010c')}
+    for(let x=a+mod(-(a+cam),6);x<b;x+=6)box1(x,EDGE-1,3,1,H[1]);
+    c.restore()}
+}
+let gone=[]; // stretches of crumbling track the robot has already used up
+function wreck(){
+  const on=w.ground&&Math.abs(w.y)>HALF-R-2&&inside(w.frail,w.x),side=w.y>0?1:-1,g0=gone[gone.length-1];
+  if(on){if(g0&&g0.lane===side&&w.x-g0.b<60)g0.b=w.x;else gone.push({a:w.x,b:w.x,lane:side});if(Math.random()<.5)parts.push({x:w.x-24,y:side*HALF,vx:-40,vy:side*(80+Math.random()*160),l:.5,c:Math.random()<.5?'#8a6a50':'#d8b48a',s:4+Math.random()*4})}
+  if(gone.length>12)gone.shift();
+}
+// The Warden follows at the left edge and burns one whole side after a warning
+let bossY=0,firing=false;
+function warden(cam){
+  if(starOf(w.x)!=='beam')return;
+  const sp=speed(w.x),A=art(14)[1].hot,z0=zoneOf(w.x)*ZONE,come=Math.min(1,(w.x-z0)/500),b=w.obs.find(o=>o.k==='beam'&&o.x+o.w>w.x&&o.x-sp*.95<w.x);
+  const live=b&&w.x>=b.x,bx=rnd(-34+come*36),aim=b?b.lane*38:w.y*.2;bossY+=(aim-bossY)*.14;const by=rnd(bossY+Math.sin(w.t*3)*2);
+  if(b){c.save();c.scale(1,b.lane);
+    if(live){box1(0,EDGE-28,lo.width,28,'rgba(255,90,40,.35)');box1(0,EDGE-24,lo.width,20,A[2]);box1(0,EDGE-20,lo.width,12,A[1]);box1(0,EDGE-17+(w.t*40%2|0),lo.width,6,'#ffffff')}
+    else if(w.t*10%2<1.3){box1(0,EDGE-28,lo.width,28,'rgba(255,60,60,.2)');for(let x=mod(rnd(w.t*60),12)-12;x<lo.width;x+=12){box1(x,EDGE-28,6,1,'#ff4d5e');box1(x+6,EDGE-1,6,1,'#ff4d5e')}}
+    c.restore()}
+  if(live&&!firing&&mode==='play'){snd.zap();if(!calm.matches)shake=5}firing=!!live;
+  // head: horns, plated skull, one eye, jaw cannon
+  box1(bx+3,by-20,4,7,'#7a0d1c');box1(bx+23,by-20,4,7,'#7a0d1c');box1(bx+4,by-22,2,3,'#ffd9de');box1(bx+24,by-22,2,3,'#ffd9de');
+  box1(bx+1,by-15,28,28,'#3a0510');box1(bx+2,by-16,26,28,'#c4152c');box1(bx+4,by-15,22,3,'#ff5a68');box1(bx+2,by+7,26,5,'#7a0d1c');
+  box1(bx+7,by-9,20,12,'#14020a');const e=live?'#ffffff':b?'#ffe45c':'#ff4d5e';box1(bx+15,by-7,8,8,e);box1(bx+19,by-5,3,4,'#14020a');
+  for(let i=0;i<5;i++)box1(bx+6+i*4,by+6,2,3,'#ffd9de');box1(bx+27,by+3,7,6,'#5b6072');box1(bx+33,by+4,2,4,b?A[1]:'#22283a');
+}
+// Blackout: a pool of light around the robot. Flips, hoops and lightning light everything for a moment.
+const dk=document.createElement('canvas'),dc=dk.getContext('2d');let flash=0,storm=0;
+function darkness(cam){
+  const z=zoneOf(w.x);if(starOf(w.x)!=='dark'){flash=0;return}
+  const u=w.x-z*ZONE,edge=Math.min(1,u/500,(ZONE-u)/300);
+  if(Math.floor(w.t/5)!==storm){storm=Math.floor(w.t/5);flash=Math.max(flash,.8)}
+  const a=.95*Math.max(0,edge)*(1-Math.min(1,flash*(calm.matches?.7:1.1)));
+  if(dk.width!==lo.width||dk.height!==lo.height){dk.width=lo.width;dk.height=lo.height}
+  dc.globalCompositeOperation='source-over';dc.clearRect(0,0,dk.width,dk.height);dc.fillStyle=`rgba(1,0,8,${a})`;dc.fillRect(0,0,dk.width,dk.height);
+  dc.globalCompositeOperation='destination-out';const cx=rnd(px/2)+22,cy=rnd(lo.height/2)+rnd(w.y/2);
+  for(let r=130;r>=70;r-=12){dc.fillStyle='rgba(0,0,0,.36)';for(let j=-r;j<=r;j+=2){const h=Math.sqrt(r*r-j*j)|0;dc.fillRect(cx-h,cy+j,h*2,2)}}
+  c.drawImage(dk,0,-rnd(lo.height/2));
+  // hazards keep small warning lamps, so nothing is ever invisible
+  if(w.t*3%1<.7){for(const o of w.obs){const x=rnd(o.x/2)-cam,y=o.k==='drone'?rnd(droneY(o,w.t)/2):o.deck?o.lane*8:o.lane*(EDGE-3);if(x>-20&&x<lo.width+20){box1(x+(o.w>>2)-1,y-1,3,3,'#ff5a3c');box1(x+(o.w>>2),y,1,1,'#fff0d0')}}
+    for(const q of w.pits)for(const e of[q.x,q.x+q.w]){const x=rnd(e/2)-cam;if(x>-9&&x<lo.width+9)box1(x-1,q.lane*(EDGE+2)-1,3,3,'#ffc83c')}}
+}
 const hash=n=>{const q=Math.sin(n*127.1)*43758.5453;return q-Math.floor(q)};
 function obstacle(o,cam){
   const x=rnd(o.x/2)-cam;if(x>lo.width+30||x<-90)return;
@@ -555,9 +697,12 @@ function obstacle(o,cam){
   const A=art(zoneOf(o.x));
   if(o.k==='float'){for(let i=0;i<o.w/2;i+=11)c.drawImage(A.float,x+i,-11);return}
   if(o.k==='hole'){blackHole(o,x+13,A[1].hot);return}
-  const T=A[o.lane],H=T.hot;c.save();c.scale(1,o.lane);
+  if(o.k==='portal'){portal(x+7);return}
+  if(o.k==='beam')return; // drawn with the Warden
+  const T=A[o.who?(o.who===1?1:-1):o.lane],H=T.hot;c.save();c.scale(1,o.lane);
   if(o.k==='spikes'){c.translate(0,o.deck?DECK/2:EDGE);if(o.deck)c.scale(1,-1)}
-  if(o.k==='piston'){
+  if(o.k==='slot'){const y=EDGE-25;box1(x-1,y,10,25,H[4]);box1(x,y,8,25,H[3]);box1(x+1,y,2,25,H[1]);for(let j=y+5;j<EDGE;j+=5)box1(x,j,8,1,H[4]);box1(x-3,y,14,3,H[1]);box1(x-3,y,14,1,H[0])}
+  else if(o.k==='piston'){
     const h=rnd(pistonH(o,w.t)/2),y=EDGE-h;
     box1(x+7,y+8,12,h-8,H[4]);box1(x+8,y+8,2,h-8,H[1]);box1(x+16,y+8,2,h-8,H[3]);for(let j=y+10;j<EDGE-4;j+=4)box1(x+10,j,6,1,H[3]);
     box1(x,y,26,10,H[3]);box1(x,y,26,2,H[0]);box1(x,y+2,1,8,H[1]);box1(x+25,y+2,1,8,H[1]);
@@ -601,18 +746,19 @@ function hoop(g,cam,front){
   if(front&&!g.hit&&!g.tight)c.drawImage(BOLT,x-3,rnd(y-g.lane*31-4+Math.sin(w.t*6)*1.4));
   c.globalAlpha=1;
 }
-function robot(){
+function robot(twin){
   if(mode==='dead')return;
+  const m=twin?-1:1,RC=twin?['#c06bff','#9a3cf5','#5a1cb8']:['#ff7a1c','#f0560c','#c43c08'];
   const X=rnd(px/2),Y=rnd(w.y/2);
-  trail.forEach((t,i)=>{c.globalAlpha=.06+.4*i/trail.length;const s=2+i*.7|0;box1(X+rnd((t.x-w.x)/2)-(s>>1),rnd(t.y/2)-(s>>1),s,s,TEAL)});c.globalAlpha=1;
-  c.save();c.translate(X,Y+rnd(w.g*squash*1.5));c.scale(1,Math.abs(sy)<.15?.15:Math.abs(sy)>.92?Math.sign(sy):sy);
+  if(!twin)trail.forEach((t,i)=>{c.globalAlpha=.06+.4*i/trail.length;const s=2+i*.7|0;box1(X+rnd((t.x-w.x)/2)-(s>>1),rnd(t.y/2)-(s>>1),s,s,TEAL)});c.globalAlpha=1;
+  c.save();c.scale(1,m);c.translate(X,Y+rnd(w.g*squash*1.5));c.scale(1,Math.abs(sy)<.15?.15:Math.abs(sy)>.92?Math.sign(sy):sy);
   const air=!w.ground&&mode!=='ready',p=w.x*.075+(mode==='ready'?w.t*14:0),f=rnd(Math.sin(w.t*16));
   // scarf, legs, body
-  box1(-7,-1,4,2,'#ff7a1c');box1(-11,-1+f,4,2,'#f0560c');box1(-14,-1-f,3,1,'#c43c08');
+  box1(-7,-1,4,2,RC[0]);box1(-11,-1+f,4,2,RC[1]);box1(-14,-1-f,3,1,RC[2]);
   for(const o of[0,Math.PI]){const k=rnd(air?(o?-3:3):Math.sin(p+o)*3),l=air?1:rnd(Math.max(0,Math.cos(p+o))*2),col=o?'#6d66a8':'#d8d4f8';
-    box1(-2+(k>>1),4,2,2,col);box1(-2+k,6-l,2,2,col);box1(-2+k,8-l,4,1,'#ff7a1c')}
-  c.drawImage(BOT,-9,-10);
-  const e=w.ch?TEAL:RED;if(w.ch){box1(0,-5,2,2,e);box1(4,-5,2,2,e)}else{box1(0,-4,2,1,e);box1(4,-4,2,1,e)}
+    box1(-2+(k>>1),4,2,2,col);box1(-2+k,6-l,2,2,col);box1(-2+k,8-l,4,1,RC[0])}
+  c.drawImage(twin?BOT2:BOT,-9,-10);
+  const e=twin?'#ff9cf4':w.ch?TEAL:RED;if(w.ch){box1(0,-5,2,2,e);box1(4,-5,2,2,e)}else{box1(0,-4,2,1,e);box1(4,-4,2,1,e)}
   // five backpack cells mirror the meter
   box1(-9,-2,4,7,'#3a3370');for(let i=0;i<CELLS;i++)box1(-8,3-i,2,1,i<w.ch?(w.ch<2?RED:TEAL):'#140a30');
   c.restore();
@@ -628,11 +774,15 @@ let hintGate=0;
 function draw(){
   const cam=rnd(w.x/2)-rnd(px/2),mid=rnd(lo.height/2);
   c.setTransform(1,0,0,1,0,0);space();c.translate(0,mid);
-  track(1,cam);track(-1,cam);w.decks.forEach(q=>middle(q,cam));
+  track(1,cam);track(-1,cam);
+  w.mags.forEach(q=>magnet(q,cam));w.frail.forEach(q=>crumble(q,cam));
+  for(const q of gone){const a=rnd(q.a/2)-cam,b=rnd(q.b/2)-cam-7;if(b>a&&b>0){box1(a,q.lane>0?EDGE-1:-EDGE-30,b-a,31,'#03010c')}}
+  w.decks.forEach(q=>middle(q,cam));
   for(const b of w.bits){if(b.hit)continue;const x=rnd(b.x/2)-cam,y=rnd(b.y/2+Math.sin(w.t*5+b.x)*2);
     for(let j=-7;j<=7;j++){const h=7-Math.abs(j);box1(x-h,y+j,h*2+1,1,'#22d8ff');if(h>1)box1(x-h+2,y+j,h*2-3,1,'#062a4a')}c.drawImage(BOLT,x-3,y-4)}
   w.gates.forEach(o=>hoop(o,cam,false));w.obs.forEach(o=>obstacle(o,cam));
-  w.bots.forEach(b=>badBot(b,cam));robot();w.gates.forEach(o=>hoop(o,cam,true));
+  w.bots.forEach(b=>badBot(b,cam));darkness(cam);warden(cam);
+  if(starOf(w.x)==='twin')robot(true);robot();w.gates.forEach(o=>hoop(o,cam,true));
   for(const p of parts){c.globalAlpha=Math.min(1,Math.max(0,p.l*3));const s=Math.max(1,p.s/3|0);box1(rnd(p.x/2)-cam,rnd(p.y/2),s,s,p.c)}c.globalAlpha=1;
   const j=()=>shake>.3?rnd((Math.random()-.5)*shake/2)*K:0;
   g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=false;g.fillStyle='#03010c';g.fillRect(0,0,cv.width,cv.height);
@@ -643,7 +793,7 @@ function draw(){
     g.globalAlpha=Math.min(1,banner*3);g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
     const say=(f,t,y,col,lw)=>{t=apart(t);g.font=f;g.strokeStyle='#03010c';g.lineWidth=lw;g.strokeText(t,W/2,y);g.fillStyle=col;g.fillText(t,W/2,y)};
     say(`400 ${fit}px "Press Start 2P",monospace`,zoneName(zone),-16,PAPER,10);
-    say('600 20px "Pixelify Sans",monospace',q.tip&&zone<ZONES.length?q.tip:'Everything at once, and faster',18,'#8ff0ff',7);
+    say('600 20px "Pixelify Sans",monospace',q.tip&&zone<ZONES.length?q.tip:zone===ZONES.length?'You outran the Warden! Now, faster':'Everything at once, and faster',18,'#8ff0ff',7);
     g.globalAlpha=1;
   }
   if(w.gen.deck&&w.gen.deck>w.x-600&&w.gen.deck<w.x+1500)sign('Run on either side',w.gen.deck-w.x+px-120,0);
@@ -674,12 +824,12 @@ function frame(now){
   if(mode==='play'){
     acc+=dt;
     while(acc>=DT&&mode==='play'){acc-=DT;
-      for(const e of step(w,DT)){snd[e]();if(e==='land'){squash=1;puff(5,PAPER)}else{puff(e==='charge'?22:10,TEAL);if(e==='charge')pulse('full')}}
+      for(const e of step(w,DT)){snd[e]();if(e==='land'){squash=1;puff(5,PAPER)}else{puff(e==='charge'?22:10,TEAL);if(e==='charge'){flash=1;pulse('full')}if(e==='warp'){trail=[];sy=w.g}}}
       if(w.dead){if(test?.god)survive();else die()}
     }
-    generate(w);hurt-=dt;
+    generate(w);hurt-=dt;wreck();flash=Math.max(0,flash-dt/1.3);
     if(test?.stay&&zoneOf(w.x)>test.z)fresh();
-    if(zoneOf(w.x)!==zone){enter(zoneOf(w.x));banner=1.6;snd.zone()}
+    if(zoneOf(w.x)!==zone){enter(zoneOf(w.x));if(!test)mark(zone);banner=1.6;snd.zone()}
     banner=Math.max(0,banner-dt);
     if(!w.ground){trail.push({x:w.x,y:w.y});if(trail.length>9)trail.shift()}else trail.shift();
   }else if(mode==='ready'&&!calm.matches)w.t+=dt;
@@ -689,6 +839,7 @@ function frame(now){
 }
 function start(d){
   if(d&&d.w&&d.w.gen&&!d.w.dead&&d.w.x>0){w={...newWorld(),...d.w};sy=w.g;test=d.test||null;if(test)for(const i of['stay','god','juice'])$(i).checked=!!test[i];enter(zoneOf(w.x));mode='play';pause()}
+  else if(from){fresh();show('Gravitronica',greet(),'Tap or press space to start')}
   hud();requestAnimationFrame(frame);
 }
 // Offline play, on the game's own web address only
