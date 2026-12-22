@@ -172,6 +172,7 @@ function generate(w){
     else place(w,kind(has),X,true,sp,d,limit);
     G.fresh=0;G.n++;
   }
+  w.pits.sort((a,b)=>a.x-b.x); // drawing relies on this order
   const old=w.x-900;
   for(const k of['pits','obs','gates','bits','decks','bots','mags','frail','turbo'])if(w[k][0]&&w[k][0].x+(w[k][0].w||0)<old)w[k].shift();
 }
@@ -748,14 +749,15 @@ function disco(o,x,H){
 function dance(cam){ // the live side lights up like a dance floor, pulsing on the beat
   if(starOf(w.x)!=='beat')return;const p=1-w.t%(BAR/4)/(BAR/4),n=Math.floor(w.t/(BAR/4));
   for(const s of[1,-1]){if(!beatOn(s,w.t))continue;const H=art(zoneOf(w.x))[s].hot;c.save();c.scale(1,s);
-    for(let x=mod(-cam,20)-20;x<lo.width;x+=20){const k=(Math.floor((x+cam)/20)+n)&1;c.globalAlpha=(k?.55:.2)*(.35+p*.65);box1(x,EDGE+3,18,14,H[1])}
+    for(const[a,b]of solid(s,w.x-px-20,w.x+W,cam))for(let x=a-20+mod(-(a+cam),20);x<b;x+=20){const k=(Math.floor((x+cam)/20)+n)&1,l=Math.max(a+3,x),e=Math.min(b-3,x+18);if(e>l){c.globalAlpha=(k?.55:.2)*(.35+p*.65);box1(l,EDGE+3,e-l,14,H[1])}}
     c.globalAlpha=1;c.restore()}
 }
 function arrows(q,cam){
-  const a=Math.max(-4,rnd(q.x/2)-cam),b=Math.min(lo.width+4,rnd((q.x+q.w)/2)-cam);if(b<=a)return;
-  const up=q.k>1,C=up?['#eaffc0','#8dff2a']:['#ffe0c0','#ff8a2a'];
-  for(const s of[1,-1]){c.save();c.scale(1,s);c.globalAlpha=.35;box1(a,EDGE+3,b-a,13,'#03010c');c.globalAlpha=1;
-    for(let x=a-12+mod(-(a+cam)+rnd(w.t*(up?70:-26)),16);x<b;x+=16)for(let j=0;j<9;j++){const k=j<5?j:8-j,X=x+(up?k:5-k);if(X>=a&&X<b-3){box1(X,EDGE+5+j,4,1,C[1]);box1(X+(up?3:0),EDGE+5+j,1,1,C[0])}}
+  const up=q.k>1,C=up?['#eaffc0','#8dff2a']:['#ffe0c0','#ff8a2a'],roll=rnd(w.t*(up?70:-26));
+  for(const s of[1,-1]){c.save();c.scale(1,s);
+    for(const[a,b]of solid(s,q.x,q.x+q.w,cam)){
+      c.globalAlpha=.35;box1(a,EDGE+3,b-a,13,'#03010c');c.globalAlpha=1;
+      for(let x=a-16+mod(roll-(a+cam),16);x<b;x+=16)for(let j=0;j<9;j++){const k=j<5?j:8-j,X=x+(up?k:5-k);if(X>=a+3&&X+4<=b-3){box1(X,EDGE+5+j,4,1,C[1]);box1(X+(up?3:0),EDGE+5+j,1,1,C[0])}}}
     c.restore()}
 }
 function acid(){
@@ -806,10 +808,16 @@ function portal(x){
 function magnet(q,cam){
   if(rnd((q.x+q.w)/2)<cam-4||rnd(q.x/2)>cam+lo.width+4)return;
   for(const s of[1,-1]){
-    // plates stop at gaps, so a gap never looks safe
-    let from=q.x;const runs=[];for(const g of w.pits)if(g.lane===s&&g.x>=q.x&&g.x<q.x+q.w){runs.push([from,g.x]);from=g.x+g.w}
-    runs.push([from,q.x+q.w]);for(const[u,v]of runs)plate(s,Math.max(-4,rnd(u/2)-cam),Math.min(lo.width+4,rnd(v/2)-cam),cam,art(zoneOf(q.x))[s].c);
+    for(const[a,b]of solid(s,q.x,q.x+q.w,cam))plate(s,a,b,cam,art(zoneOf(q.x))[s].c);
   }
+}
+// The stretches of real track between u and v on one side, as [from, to] in art pixels. Anything painted
+// on the track goes through this, so a gap always looks like a gap.
+function solid(s,u,v,cam){
+  const out=[];let from=u;
+  for(const g of w.pits){if(g.lane!==s||g.x+g.w<=from||g.x>=v)continue;if(g.x>from)out.push([from,g.x]);from=g.x+g.w}
+  if(from<v)out.push([from,v]);
+  return out.map(([a,b])=>[Math.max(-4,rnd(a/2)-cam),Math.min(lo.width+4,rnd(b/2)-cam)]).filter(([a,b])=>b>a);
 }
 function plate(s,a,b,cam,C){
   if(b<=a)return;
