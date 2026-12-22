@@ -1,23 +1,37 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Gravitronica</title>
-<meta name="claude:search" content="A one-button 2D endless runner. A small robot sprints between a neon green floor and a neon purple ceiling in deep space, drawn in pixel art. Every 500 m a new zone changes the colors and adds a hazard, and the only control reverses gravity. Each flip drains one battery cell, and running through glowing blue charging hoops refills it. Similar to Gravity Guy or VVVVVV; plays with a tap, click or the space bar, and always lengthwise on a phone.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Pixelify+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+<meta name="claude:search" content="A one-button 2D endless runner. A small robot sprints between a neon green floor and a neon purple ceiling in deep space, drawn in pixel art. It runs on the floor, the ceiling or a middle track, and dodges bad bots that copy its flips and leaps black holes that drag it back. Every 500 m a new zone changes the colors and adds a hazard, and the only control reverses gravity. Each flip drains one battery cell, and running through glowing blue charging hoops refills it. Similar to Gravity Guy or VVVVVV; plays with a tap, click or the space bar, and always lengthwise on a phone.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#03010c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gravitronica">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <style>
+@font-face{font-family:"Press Start 2P";src:url(fonts/press-start-2p.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Pixelify Sans";src:url(fonts/pixelify-sans.woff2) format("woff2");font-weight:400 700;font-display:swap}
 :root{color-scheme:dark;--ink:#03010c;--line:#22d8ff;--green:#7dff22;--violet:#b45cff;--paper:#f6f4ff;--pix:"Press Start 2P",monospace}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0;font-variant-ligatures:none}
+/* Room for the notch, home bar and rounded corners, named by the game's own sides */
+:root{--edge:16px;--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px)}
+:root.turn{--edge:26px;--st:env(safe-area-inset-right,0px);--sr:env(safe-area-inset-bottom,0px);--sb:env(safe-area-inset-left,0px);--sl:env(safe-area-inset-top,0px)}
+html{background:var(--ink)}
 html,body{height:100%}
 body{margin:0;background:var(--ink);color:var(--paper);font:500 18px/1.4 "Pixelify Sans",monospace;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 /* phone held upright: the whole game is turned a quarter so it plays lengthwise */
 .turn body{position:fixed;left:0;top:0;width:var(--long);height:var(--short);transform-origin:0 0;transform:translateX(var(--short)) rotate(90deg)}
 #game{position:fixed;inset:0;touch-action:none;cursor:pointer;outline:none}
 canvas{display:block;width:100%;height:100%}
-#game:focus-visible::after{content:"";position:absolute;inset:4px;border:3px solid var(--paper);border-radius:8px;pointer-events:none}
+/* outline only for people moving around with the Tab key */
+.tabbed #game:focus-visible::after{content:"";position:absolute;inset:4px;border:3px solid var(--paper);border-radius:8px;pointer-events:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 <style>
-#hud{position:absolute;inset:14px 16px auto;display:grid;grid-template-columns:1fr auto 1fr;align-items:start;pointer-events:none}
+#hud{position:absolute;inset:calc(14px + var(--st)) calc(var(--edge) + var(--sr)) auto calc(var(--edge) + var(--sl));display:grid;grid-template-columns:1fr auto 1fr;align-items:start;pointer-events:none}
 #hud b{display:block;font:400 18px/1.2 var(--pix)}
 #hud small{display:block;margin-top:4px;font-size:15px;line-height:1.1}#hud span{display:block;height:5px;margin-top:6px;background:#241a4a;min-width:64px}#bar{display:block;width:0;height:100%;background:var(--green)}
 #hud small:empty{display:none}
@@ -30,8 +44,18 @@ canvas{display:block;width:100%;height:100%}
 #cells.low i.on{background:#ff3b5c;box-shadow:inset 0 4px #ffb0bc,inset 0 -4px #a01030}
 #cells.no{animation:no .25s steps(4)}@keyframes no{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 #cells.full{animation:full .35s}@keyframes full{40%{transform:scale(1.18)}}
-#mute{position:fixed;right:12px;bottom:12px;min-width:44px;min-height:44px;padding:0 14px;border:2px solid var(--violet);background:var(--ink);color:var(--paper);font:600 16px "Pixelify Sans",monospace;cursor:pointer}
-#mute:focus-visible{outline:3px solid var(--line);outline-offset:2px}
+#mute{right:calc(var(--edge) + var(--sr))}#test{left:calc(var(--edge) + var(--sl))}#test[hidden],#lab[hidden]{display:none}
+#mute,#test,#lab button{position:fixed;bottom:calc(14px + var(--sb));min-width:44px;min-height:44px;padding:0 14px;border:2px solid var(--violet);background:var(--ink);color:var(--paper);font:600 16px "Pixelify Sans",monospace;cursor:pointer}
+#lab{position:fixed;inset:0;display:grid;place-items:center;padding:calc(12px + var(--st)) calc(12px + var(--sr)) calc(12px + var(--sb)) calc(12px + var(--sl));background:rgba(3,1,12,.8);overflow:auto}
+#lab>div{width:min(720px,100%);background:var(--ink);border:solid;border-width:4px 0;border-color:var(--violet) transparent var(--green);padding:14px 16px}
+#lab h2{margin:0 0 10px;font:400 16px/1.3 var(--pix)}
+#zones{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px}
+#lab button{position:static;border-color:#574a8c}#zones button{border-width:3px 2px;padding:0 6px}
+#zones button[aria-pressed=true]{background:#241a4a;outline:2px solid var(--line)}
+#lab label{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-right:18px;cursor:pointer}
+#lab input{width:20px;height:20px;accent-color:var(--line)}
+#lab p{margin:4px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+#lab button:focus-visible,#test:focus-visible,#mute:focus-visible{outline:3px solid var(--line);outline-offset:2px}
 #card{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:16px;pointer-events:none}
 #card[hidden]{display:none}
 #card div{background:var(--ink);padding:24px 26px;border:solid;border-width:4px 0;border-color:var(--violet) transparent var(--green);max-width:min(450px,92vw)}
@@ -46,9 +70,14 @@ h1{margin:0;font:400 clamp(20px,5vw,30px)/1.25 var(--pix)}
 <div id="hud"><div><b id="dist">0 m</b><span title="Distance to the next zone"><i id="bar"></i></span><small id="best"></small></div>
 <div id="cells" role="img" aria-label="Gravity flipper charge"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
 <div id="right"><b id="sparks">0</b><small>sparks</small></div></div>
-<div id="card" aria-live="polite"><div><h1 id="h">Gravitronica</h1><p id="p">One button reverses gravity. Every flip drains a cell, so run through the glowing hoops to recharge. Every 500 m is a new zone.</p><strong id="go">Tap or press space</strong></div></div>
+<div id="card" aria-live="polite"><div><h1 id="h">Gravitronica</h1><p id="p">One button reverses gravity. Every flip drains a cell, so run through the glowing hoops to recharge. New zones appear as you go.</p><strong id="go">Tap or press space</strong></div></div>
 </main>
 <button id="mute" aria-pressed="false">Sound on</button>
+<button id="test" hidden>Test mode</button>
+<div id="lab" role="dialog" aria-labelledby="labh" hidden><div><h2 id="labh">Pick a zone to test</h2>
+<div id="zones"></div>
+<label><input type="checkbox" id="stay" checked>Stay in this zone</label><label><input type="checkbox" id="god">Can't crash</label><label><input type="checkbox" id="juice">Endless battery</label>
+<p><button id="shut">Close</button><button id="quit">Back to normal game</button></p></div></div>
 
 <script id="sim">
 // Game rules only: no drawing. Units are world pixels; y = 0 is midway between the two cities.
@@ -59,11 +88,16 @@ const ZONE=20000,ZONES=[
   {name:'Drone yard',adds:'drone',tip:'New: hovering drones'},
   {name:'Spike drift',adds:'float',tip:'New: floating spikes'},
   {name:'Piston works',adds:'piston',tip:'New: pounding pistons'},
-  {name:'Laser core',adds:'laser',tip:'New: tall lasers, so flip early'}];
+  {name:'Laser core',adds:'laser',tip:'New: tall lasers, so flip early'},
+  {name:'Skybridge',adds:'bridge',tip:'New: only the middle track crosses'},
+  {name:'Riot yard',adds:'bot',tip:'New: bad bots that copy your flips'},
+  {name:'Event horizon',adds:'hole',tip:'New: flip to leap over black holes'}];
+const DECK=10;   // half the thickness of a middle track; both of its sides can be run on
+const LAG=.25;   // bad bots obey your gravity flips this many seconds late
 const zoneOf=x=>Math.max(0,Math.floor(x/ZONE));
-const speed=x=>300+190*(1-Math.exp(-Math.max(0,x)/15000))+50*Math.min(1,Math.max(0,x/ZONE-5)/5);
+const speed=x=>300+190*(1-Math.exp(-Math.max(0,x)/15000))+50*Math.min(1,Math.max(0,x/ZONE-ZONES.length)/5);
 const newWorld=()=>({x:0,y:HALF-R,vy:0,g:1,ch:CELLS,t:0,ground:true,dead:'',sparks:0,
-  pits:[],obs:[],gates:[],bits:[],gen:{x:560,lane:1,used:0,n:0}});
+  pits:[],obs:[],gates:[],bits:[],decks:[],bots:[],turns:[],bg:1,gen:{x:560,lane:1,used:0,n:0}});
 
 // Builds the course around a route that is always possible on one battery,
 // with at least one spare flip between hoops.
@@ -82,20 +116,47 @@ function generate(w){
       const x=X+sp*.25;
       w.gates.push({x,lane:G.lane,hit:0});
       G.used=0;G.x=x+50;
-    }else if(pick==='drone'||pick==='float')G.x=floating(w,pick,X,d);
+    }else if(!G.fresh&&!pick&&G.x>9000&&r()<.13&&G.x+sp*5.5<line)deck(w,X,sp,d,limit,line,has('bridge')&&r()<.4);
+    else if(pick==='bridge'&&G.x+sp*5.5<line)deck(w,X,sp,d,limit,line,true);
+    else if(pick==='drone'||pick==='float')G.x=floating(w,pick,X,d);
     else if(pick||G.n<3||r()<.7){
-      const k=pick||(G.n===0?'pit':kind(has));
-      G.x=hazard(w,k,X,G.lane,sp,d);
-      if(G.n>1&&k!=='laser'&&r()<.4)w.bits.push({x:X+sp*.02,y:0,hit:0});
+      const k=pick&&pick!=='bridge'?pick:(G.n===0?'pit':kind(has));
+      const far=k==='hole'&&!G.fresh&&r()<.25; // a hole on the other side drags you over to it for free
+      G.x=hazard(w,k,X,far?-G.lane:G.lane,sp,d);
+      if(k==='hole'){if(far)G.lane=-G.lane;else G.used++;G.fresh=0;G.n++;continue}
+      if(G.n>1&&k!=='laser'&&k!=='bot'&&r()<.4)w.bits.push({x:X+sp*.02,y:0,hit:0});
       G.lane=-G.lane;G.used++;
     }else if(has('drone')&&r()<.5)G.x=floating(w,has('float')&&r()<.5?'float':'drone',X,d);
-    else G.x=hazard(w,kind(has),X,-G.lane,sp,d);
+    else{const k=kind(has);G.x=hazard(w,k,X,-G.lane,sp,d);if(k==='hole')G.lane=-G.lane}
     G.fresh=0;G.n++;
   }
   const old=w.x-900;
-  for(const k of['pits','obs','gates','bits'])if(w[k][0]&&w[k][0].x+(w[k][0].w||0)<old)w[k].shift();
+  for(const k of['pits','obs','gates','bits','decks','bots'])if(w[k][0]&&w[k][0].x+(w[k][0].w||0)<old)w[k].shift();
+}
+// A middle track. Both halves of the corridor get mirrored hazards, so either side is fair;
+// only the sparks differ. A bridge also removes the floor and ceiling for a while.
+function deck(w,X,sp,d,limit,line,bridge){
+  const G=w.gen,r=Math.random,half=G.lane,gap=()=>sp*(1-.5*d+r()*.3);
+  const both=f=>{f(1);f(-1)},pit=(x,len)=>both(lane=>w.pits.push({x,w:len,lane}));
+  let x=X+sp*.6;G.deck??=X;
+  if(bridge){
+    const len=sp*(1.2+r());pit(x,len);G.lane=-G.lane;G.used++;
+    const side=r()<.5?1:-1;for(let i=1;i<3;i++)w.bits.push({x:x+len*i/3,y:side*(DECK+R+4),hit:0});
+    x+=len+gap();
+  }
+  for(let n=1+Math.floor(r()*(2+d));n>0&&x+sp*2.5<line;n--){
+    if(G.used>=limit){both(lane=>w.gates.push({x,lane,hit:0,tight:1}));G.used=0;x+=gap()*.8}
+    if(G.lane!==half){const k=2+Math.floor(r()*(1+2*d));both(lane=>w.obs.push({k:'spikes',x,w:k*22,h:34,lane,deck:1}));x+=k*22}
+    else if(r()<.5){const len=sp*(.35+r()*.3);pit(x,len);x+=len}
+    else{const k=2+Math.floor(r()*(1+2*d));both(lane=>w.obs.push({k:'spikes',x,w:k*22,h:34,lane}));x+=k*22}
+    if(r()<.5)w.bits.push({x:x+sp*.2,y:(r()<.5?1:-1)*65,hit:0});
+    G.lane=-G.lane;G.used++;x+=gap();
+  }
+  w.decks.push({x:X,w:x-X});G.x=x;
 }
 function kind(has){
+  if(has('hole')&&Math.random()<.14)return'hole';
+  if(has('bot')&&Math.random()<.14)return'bot';
   if(has('laser')&&Math.random()<.14)return'laser';
   if(has('piston')&&Math.random()<.18)return'piston';
   const k=Math.random();return k<.48?'pit':k<.78?'spikes':'tank';
@@ -103,6 +164,10 @@ function kind(has){
 function hazard(w,k,X,lane,sp,d){
   const add=(ww,h)=>{w.obs.push({k,x:X,w:ww,h,lane});return X+ww};
   if(k==='pit'){const len=sp*(.4+Math.random()*.4);w.pits.push({x:X,w:len,lane});return X+len}
+  if(k==='hole'){if(Math.random()<.5)w.bits.push({x:X+26,y:-lane*20,hit:0});add(52,56);return X+52+sp*.4}
+  if(k==='bot'){ // always on your side of the corridor, because it follows your gravity
+    X+=sp*.25;const n=Math.random()<d*.5?2:1;
+    for(let i=0;i<n;i++)w.bots.push({x:X+i*32,y:w.bg*(HALF-R),vy:0});return X+n*32}
   if(k==='spikes')return add((2+Math.floor(Math.random()*(2+3*d)))*22,34);
   if(k==='laser'){X+=sp*.15;return add(20,150)}
   return k==='piston'?add(52,80):add(52,60);
@@ -113,10 +178,10 @@ function floating(w,k,X,d){
 }
 const pistonH=(o,t)=>24+56*(.5+.5*Math.sin(t*5+o.x));
 const droneY=(o,t)=>Math.sin(t*3+o.x)*16;
-function flip(w){if(w.ch<1)return false;w.ch--;w.g=-w.g;w.vy*=.3;w.ground=false;return true}
+function flip(w){if(w.ch<1)return false;w.ch--;w.g=-w.g;w.vy*=.3;w.ground=false;w.turns.push({t:w.t+LAG,g:w.g});return true}
 function step(w,dt){
   const ev=[];
-  w.t+=dt;w.x+=speed(w.x)*dt;w.vy+=w.g*GRAV*dt;w.y+=w.vy*dt;
+  const half=w.y>0?1:-1,x0=w.x;w.t+=dt;w.x+=speed(w.x)*dt;w.vy+=w.g*GRAV*dt;w.y+=w.vy*dt;
   const side=w.y>0?1:-1,deep=Math.abs(w.y)+R-HALF;
   const was=w.ground;w.ground=false;
   if(deep>=0){
@@ -126,13 +191,32 @@ function step(w,dt){
       else{w.y=side*(HALF-R);if(w.vy*side>0){if(!was&&w.vy*side>300)ev.push('land');w.vy=0}w.ground=w.g===side}
     }else if(deep>95)w.dead='fall';
   }
+  // Middle track: stay in the half you came in on. Its nose nudges you aside instead of killing you.
+  if(w.decks.some(q=>w.x+6>q.x&&w.x-6<q.x+q.w)&&w.y*half<DECK+R){
+    w.y=half*(DECK+R);
+    if(w.vy*half<0){if(!was&&w.vy*half<-300)ev.push('land');w.vy=0}
+    w.ground=w.g===-half;
+  }
+  while(w.turns.length&&w.turns[0].t<=w.t)w.bg=w.turns.shift().g;
+  for(const b of w.bots){
+    b.vy+=w.bg*GRAV*dt;b.y+=b.vy*dt;
+    const s=b.y>0?1:-1,over=Math.abs(b.y)+R-HALF;
+    if(over>=0&&over<=20&&!w.pits.some(p=>p.lane===s&&b.x-6>p.x&&b.x+6<p.x+p.w)){b.y=s*(HALF-R);if(b.vy*s>0)b.vy=0}
+    if(Math.abs(b.x-w.x)<23&&Math.abs(b.y-w.y)<26)w.dead='bot';
+  }
   for(const o of w.obs){
     if(o.x>w.x+12||o.x+o.w<w.x-12)continue;
-    const h=o.k==='piston'?pistonH(o,w.t):o.h,cy=o.k==='drone'?droneY(o,w.t):o.lane?o.lane*(HALF-h/2):0;
+    if(o.k==='hole'){
+      // Touch it and you're gone. Pass its centre and it wins: your gravity turns back toward it.
+      const hx=o.x+26;
+      if(Math.hypot(w.x-hx,w.y-o.lane*(HALF-28))<31)w.dead='hole';
+      else if(x0<hx&&w.x>=hx&&w.g!==o.lane){w.g=o.lane;w.ground=false;w.turns.push({t:w.t+LAG,g:w.g});ev.push('pull')}
+      continue}
+    const h=o.k==='piston'?pistonH(o,w.t):o.h,cy=o.k==='drone'?droneY(o,w.t):o.deck?o.lane*(DECK+h/2):o.lane?o.lane*(HALF-h/2):0;
     let left=o.x,right=o.x+o.w;if(o.k==='spikes'||o.k==='float'){left+=6;right-=6}
     if(w.x+11>left&&w.x-11<right&&Math.abs(w.y-cy)<h/2+12)w.dead=o.k;
   }
-  for(const g of w.gates)if(!g.hit&&Math.abs(g.x-w.x)<16&&(g.full||Math.abs(w.y-g.lane*(HALF-44))<48)){g.hit=w.t;w.ch=CELLS;ev.push('charge')}
+  for(const g of w.gates)if(!g.hit&&Math.abs(g.x-w.x)<16&&(g.full||Math.abs(w.y-g.lane*(HALF-44))<(g.tight?54:48))){g.hit=w.t;w.ch=CELLS;ev.push('charge')}
   for(const b of w.bits)if(!b.hit&&Math.abs(b.x-w.x)<30&&Math.abs(w.y-b.y)<32){b.hit=w.t;w.sparks++;w.ch=Math.min(CELLS,w.ch+1);ev.push('spark')}
   return ev;
 }
@@ -146,6 +230,7 @@ const TEAL='#22d8ff',PAPER='#f6f4ff',RED='#ff3b5c';
 let W=800,S=1,K=2,px=180,mode='ready',w=newWorld(),lockUntil=0,best=0,muted=false;
 let zone=0,banner=0;
 const zoneName=z=>ZONES[z%ZONES.length].name+(z>=ZONES.length?` ${Math.floor(z/ZONES.length)+1}`:'');
+let test=null,hurt=0; // test mode: {z,stay,god,juice}. Hidden from players: press T, or add #test to the address
 let parts=[],shake=0,sy=1,squash=0,trail=[],hinted=true;
 try{best=+localStorage.getItem('flipside-best')||0;muted=localStorage.getItem('flipside-mute')==='1'}catch{}
 generate(w);
@@ -169,6 +254,7 @@ const snd={
   flip:()=>w.g<0?tone(190,560,.16):tone(560,190,.16),
   empty:()=>tone(110,80,.16,'sawtooth',.07),
   land:()=>tone(120,60,.07,'triangle',.12),
+  pull:()=>tone(720,70,.38,'sine',.16),
   spark:()=>{tone(900,1300,.09,'triangle',.1);tone(1300,1800,.1,'triangle',.08,.06)},
   charge:()=>[392,523,659,784].forEach((f,i)=>tone(f,f*1.02,.13,'triangle',.11,i*.055)),
   zone:()=>[262,392,523,659,1047].forEach((f,i)=>tone(f,f,.2,'square',.05,.1+i*.09)),
@@ -180,11 +266,11 @@ const metres=()=>Math.floor(w.x/40);
 function press(){
   try{ac??=new(window.AudioContext||webkitAudioContext)();if(ac.state!=='running')ac.resume().catch(()=>{})}catch{}
   if(mode==='play'){
-    if(flip(w)){snd.flip();puff(8,TEAL)}
+    if(flip(w)){if(test?.juice)w.ch=CELLS;snd.flip();puff(8,TEAL)}
     else{snd.empty();pulse('no')}
   }else if(mode==='pause'){mode='play';$('card').hidden=true}
   else if(performance.now()>lockUntil){
-    if(mode==='dead'){w=newWorld();generate(w);parts=[];trail=[];sy=1;enter(0)}
+    if(mode==='dead')fresh();
     mode='play';$('card').hidden=true;
   }
   hud();
@@ -193,18 +279,46 @@ function enter(z){ // recolour the frame of the game to match the zone
   zone=z;banner=0;const st=document.documentElement.style,k=LOOK[z%LOOK.length];
   st.setProperty('--green',k.floor.c[z%LOOK.length?6:2]);st.setProperty('--violet',k.ceil.c[z%LOOK.length?6:2]);
 }
+// A new run: from 0 m, or from the start of the zone being tested.
+function fresh(){
+  w=newWorld();parts=[];trail=[];sy=1;const z=test?test.z:0;
+  if(z){w.x=z*ZONE+1;Object.assign(w.gen,{x:w.x+speed(w.x)*1.4,n:z*30,fresh:1})}
+  generate(w);enter(z);if(test)banner=1.6;
+}
+function lab(open){
+  pause();$('lab').hidden=!open;if(!open){box.focus({preventScroll:true});return}
+  $('zones').innerHTML=[...ZONES,0].map((q,i)=>{const k=LOOK[i%LOOK.length];
+    return`<button data-z="${i}" aria-pressed="${test?.z===i}" style="border-top-color:${k.ceil.c[2]};border-bottom-color:${k.floor.c[2]}">${q?q.name:'Everything mixed'}</button>`}).join('');
+  $('quit').hidden=!test;$('zones').querySelector('[aria-pressed=true],button').focus({preventScroll:true});
+}
+const opts=()=>({stay:$('stay').checked,god:$('god').checked,juice:$('juice').checked});
+$('test').addEventListener('click',()=>lab(true));$('shut').addEventListener('click',()=>lab(false));
+$('zones').addEventListener('click',e=>{const q=e.target.closest('button');if(!q)return;
+  test={z:+q.dataset.z,...opts()};fresh();lab(false);mode='play';$('card').hidden=true;hud()});
+for(const i of['stay','god','juice'])$(i).addEventListener('change',()=>{if(test)Object.assign(test,opts())});
+$('quit').addEventListener('click',()=>{test=null;fresh();lab(false);mode='ready';show('Gravitronica','Back to the normal game, from 0 m.','Tap or press space');hud()});
+// "Can't crash": shrug off the hit and get put back on the track
+function survive(){
+  const s=w.y>0?1:-1;if(Math.abs(w.y)>HALF-R){w.y=s*(HALF-R);w.vy=0}
+  w.dead='';if(hurt<=0){hurt=.6;snd.empty();puff(12,RED);shake=calm.matches?0:6}
+}
 function show(h,p,go){$('h').textContent=h;$('p').textContent=p;$('go').textContent=go;$('card').hidden=false}
 function die(){
   mode='dead';lockUntil=performance.now()+500;shake=calm.matches?0:12;snd.dead();puff(26,PAPER);
-  const m=metres(),rec=m>best;if(rec){best=m;try{localStorage.setItem('flipside-best',best)}catch{}}
+  const m=metres(),rec=!test&&m>best;if(rec){best=m;try{localStorage.setItem('flipside-best',best)}catch{}}
   const why=w.ch===0?'Your flipper was empty. Save a cell for the next hoop.':
-    {fall:'You fell through a gap in the track.',float:'You hit the floating spikes.',piston:'A piston caught you.',laser:'You touched a laser.',wall:'You clipped the edge of the track.',spikes:'You hit the spikes.',tank:'You ran into a power block.',drone:'You flipped into a drone.'}[w.dead];
-  show(rec?`New best: ${m} m`:`${m} m`,`${why} ${zoneName(zone+1)} was ${Math.max(1,(zone+1)*500-m)} m away.`,'Tap or press space to retry');
+    {fall:'You fell through a gap in the track.',float:'You hit the floating spikes.',piston:'A piston caught you.',laser:'You touched a laser.',hole:'The black hole got you. Flip sooner to leap over it.',bot:'A bad bot got you. They copy your flips a beat late, so flip just before you reach them.',wall:'You clipped the edge of the track.',spikes:'You hit the spikes.',tank:'You ran into a power block.',drone:'You flipped into a drone.'}[w.dead];
+  show(test?'Test crash':rec?`New best: ${m} m`:`${m} m`,test?why:`${why} ${zoneName(zone+1)} was ${Math.max(1,(zone+1)*500-m)} m away.`,'Tap or press space to retry');
 }
 function pause(){if(mode==='play'){mode='pause';show('Paused','Your run is right where you left it.','Tap or press space')}}
 addEventListener('blur',pause);document.addEventListener('visibilitychange',()=>document.hidden&&pause());
+addEventListener('keydown',e=>e.code==='Tab'&&document.documentElement.classList.add('tabbed'));
+addEventListener('pointerdown',()=>document.documentElement.classList.remove('tabbed'));
 box.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();box.focus({preventScroll:true});press()});
 addEventListener('keydown',e=>{
+  if(!$('lab').hidden){if(e.code==='Escape')lab(false);return}
+  if(e.code==='KeyT'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();lab(true);return}
+  if(e.target===$('test')&&/Space|Enter/.test(e.code))return;
   if(e.repeat){if(e.code==='Space')e.preventDefault();return}
   if(e.target===$('mute')&&/Space|Enter/.test(e.code))return;
   if(/^(Space|Enter|ArrowUp|ArrowDown)$/.test(e.code)){e.preventDefault();press()}
@@ -214,8 +328,8 @@ $('mute').addEventListener('click',()=>{muted=!muted;label();try{localStorage.se
 function pulse(k){const e=$('cells');e.classList.remove('no','full');void e.offsetWidth;e.classList.add(k)}
 let last='';
 function hud(){
-  const k=[metres(),w.ch,w.sparks,best].join();if(k===last)return;last=k;
-  $('dist').textContent=metres()+' m';$('bar').style.width=(w.x/ZONE%1*100)+'%';$('best').textContent=best?`best ${best} m`:'';$('sparks').textContent=w.sparks;
+  const k=[metres(),w.ch,w.sparks,best,mode,test?.z].join();if(k===last)return;last=k;
+  $('dist').textContent=metres()+' m';$('bar').style.width=(w.x/ZONE%1*100)+'%';$('best').textContent=test?'test mode':best?`best ${best} m`:'';$('test').hidden=!test&&(mode==='play'||location.hash!=='#test');$('test').textContent=test?'Change zone':'Test mode';$('sparks').textContent=w.sparks;
   [...$('cells').children].forEach((e,i)=>e.classList.toggle('on',i<w.ch));
   $('cells').classList.toggle('low',w.ch<2);$('cells').setAttribute('aria-label',`Gravity flipper charge: ${w.ch} of ${CELLS}`);
 }
@@ -229,7 +343,7 @@ const make=(ww,h,f)=>{const e=document.createElement('canvas');e.width=ww;e.heig
 const box1=(x,y,a,b,col)=>{c.fillStyle=col;c.fillRect(x,y,a,b)};
 
 // Each side of each zone has a colour ramp: edge, hot line, bright, mid, panel, dark, spark
-const ramp=h=>({glow:a=>`hsla(${h},100%,55%,${a})`,c:[`hsl(${h},95%,42%)`,`hsl(${h},100%,95%)`,`hsl(${h},100%,62%)`,`hsl(${h},85%,35%)`,`hsl(${h},80%,18%)`,`hsl(${h},75%,8%)`,`hsl(${h},100%,76%)`]});
+const ramp=(h,k=1)=>({glow:a=>`hsla(${h},${100*k}%,55%,${a})`,c:[`hsl(${h},${95*k}%,42%)`,`hsl(${h},100%,95%)`,`hsl(${h},${100*k}%,62%)`,`hsl(${h},${85*k}%,35%)`,`hsl(${h},${80*k}%,18%)`,`hsl(${h},${75*k}%,8%)`,`hsl(${h},${100*k}%,76%)`]});
 const hot4=h=>[`hsl(${h+16},100%,84%)`,`hsl(${h+8},100%,62%)`,`hsl(${h},95%,50%)`,`hsl(${h-6},90%,37%)`,`hsl(${h-10},85%,19%)`];
 const LOOK=[ // floor, ceiling, floor hazards, ceiling hazards, streaks
   {floor:{glow:a=>`rgba(60,255,20,${a})`,c:['#38c800','#f0ffd8','#7dff22','#35a800','#0f5a06','#062c04','#d8ff5a']},
@@ -238,7 +352,10 @@ const LOOK=[ // floor, ceiling, floor hazards, ceiling hazards, streaks
   {floor:ramp(322),ceil:ramp(222),hot:[hot4(44),hot4(44)],bg:['200,50,150','60,90,220','150,50,190']},
   {floor:ramp(30),ceil:ramp(352),hot:[hot4(285),hot4(285)],bg:['210,90,40','190,50,60','150,60,90']},
   {floor:ramp(262),ceil:ramp(152),hot:[hot4(18),hot4(18)],bg:['50,170,120','100,70,220','40,130,140']},
-  {floor:ramp(2),ceil:ramp(46),hot:[hot4(312),hot4(312)],bg:['200,50,50','190,150,50','160,50,110']}
+  {floor:ramp(2),ceil:ramp(46),hot:[hot4(312),hot4(312)],bg:['200,50,50','190,150,50','160,50,110']},
+  {floor:ramp(212,.22),ceil:ramp(232,.38),hot:[hot4(8),hot4(8)],bg:['120,140,180','90,100,150','150,160,190']},
+  {floor:ramp(76),ceil:ramp(14),hot:[hot4(276),hot4(276)],bg:['140,170,40','190,80,40','120,60,160']},
+  {floor:ramp(287),ceil:ramp(205,.6),hot:[hot4(34),hot4(34)],bg:['150,60,190','60,110,170','190,90,120']}
 ];
 const TW=384,TH=32;
 function slab(C,seed){const r=seeded(seed);return make(TW,TH,(p,q)=>{
@@ -285,6 +402,19 @@ function track(s,cam){
   c.restore();
 }
 
+function middle(q,cam){
+  const a=rnd(q.x/2)-cam,b=rnd((q.x+q.w)/2)-cam;if(a>lo.width+10||b<-10)return;
+  const A=art(zoneOf(q.x)),x0=Math.max(a,-12),x1=Math.min(b,lo.width+12),n=DECK/2;
+  for(const s of[1,-1]){ // lower half in the floor's colour, upper half in the ceiling's
+    const C=A[s].c;c.save();c.scale(1,s);
+    for(let i=0;i<6;i++)box1(x0,n+i,x1-x0,1,A[s].glow(.26*(1-i/6)**2));
+    box1(x0,0,x1-x0,n,C[4]);box1(x0,1,x1-x0,1,C[3]);box1(x0,n-2,x1-x0,1,C[2]);box1(x0,n-1,x1-x0,1,C[1]);
+    for(let x=x0+mod(-(x0+cam),12);x<x1-4;x+=12)box1(x,1,4,1,C[6]);
+    for(let i=1;i<=n;i++){box1(a-i,0,1,n-i+1,C[2]);box1(b+i-1,0,1,n-i+1,C[2])} // pointed ends
+    c.restore();
+  }
+}
+
 // Sprites are drawn from letters; '.' is empty.
 const sprite=(rows,pal)=>make(rows[0].length,rows.length,p=>rows.forEach((r,y)=>[...r].forEach((k,x)=>pal[k]&&p(x,y,1,1,pal[k]))));
 function spikeSprite(cols,mount,C){return make(11,17,p=>{
@@ -310,14 +440,34 @@ const DRONE=sprite([
 const BOT=sprite([
 '.......o.........','.......w.........','.....wwwwwwwww...','....wwwwwwwwwww..','....wwkkkkkkkkw..','....wskkkkkkkkw..','....wskkkkkkkkw..','....sskkkkkkkks..','.....sssssssss...','.....ooooooo.....','.....wwwwwws.....','.....wwwwwws.....','.....swwwwss.....','.....sssssss.....'],
 {o:'#ff7a1c',w:'#f6f4ff',s:'#a7a0d8',k:'#140a30'});
+const BAD=sprite([
+'.r...........r.','.rr.........rr.','..rrrrrrrrrrr..','.rrRRRRRRRRRrr.','.rRkkkkkkkkkRr.','.rRkyykkkyykRr.','.rRkkyykyykkRr.','.rRkkkkkkkkkRr.','.rrRwkwkwkwRrr.','..rrrrrrrrrrr..','...RRRRRRRRR...','.rrRRkRRRkRRrr.','.r.RRRRRRRRR.r.','...rrrrrrrrr...'],
+{r:'#ff4d5e',R:'#8d1230',k:'#1a0310',y:'#ffe45c',w:'#ffd9de'});
 const BOLT=sprite(['....cc','...cc.','..cc..','.ccccc','...cc.','..cc..','.cc...','.c....'],{c:'#eaffff'});
 
+function blackHole(o,x,H){
+  const y=o.lane*(EDGE-14),t=w.t;
+  // dust streaming in from the far side shows how far the pull reaches
+  for(let i=0;i<26;i++){const u=mod(t*(.7+hash(i)*.5)+hash(i+40),1),q=1-u,yy=y-o.lane*q*q*92,xx=x+Math.sin(i*2.4+u*5)*(4+q*15);
+    c.globalAlpha=.15+u*.75;box1(rnd(xx),rnd(yy),1,q>.4?3:2,H[i%3])}
+  c.globalAlpha=1;
+  for(const[r,a]of[[19,.1],[16,.16]]){c.globalAlpha=a;for(let j=-r;j<=r;j++){const h=Math.sqrt(r*r-j*j)|0;box1(x-h,y+j,h*2+1,1,H[2])}}c.globalAlpha=1;
+  const ring=front=>{for(let i=0;i<64;i++){const a=i/64*Math.PI*2;if(Math.sin(a)>0!==front)continue;
+    const k=(Math.sin(a*3-t*9)+1)/2;box1(rnd(x+Math.cos(a)*18),rnd(y+Math.sin(a)*5-Math.cos(a)*3),2,k>.6?2:1,H[k>.7?0:k>.35?1:2])}};
+  ring(false);
+  for(let j=-12;j<=12;j++){const h=Math.sqrt(150-j*j)|0;box1(x-h,y+j,h*2+1,1,Math.abs(j)>10?H[1]:H[2]);if(Math.abs(j)<11){const v=Math.sqrt(112-j*j)|0;box1(x-v,y+j,v*2+1,1,'#000000')}}
+  for(let i=0;i<5;i++){const a=t*6+i*.35;box1(rnd(x+Math.cos(a)*11),rnd(y+Math.sin(a)*11),2,2,H[0])}
+  ring(true);
+}
+const hash=n=>{const q=Math.sin(n*127.1)*43758.5453;return q-Math.floor(q)};
 function obstacle(o,cam){
   const x=rnd(o.x/2)-cam;if(x>lo.width+30||x<-90)return;
   if(o.k==='drone'){const y=rnd(droneY(o,w.t)/2);c.drawImage(DRONE,x,y-7);if(w.t*20%2<1){box1(x+2,y-7,5,1,'#8a3a80');box1(x+11,y-7,5,1,'#8a3a80')}return}
   const A=art(zoneOf(o.x));
   if(o.k==='float'){for(let i=0;i<o.w/2;i+=11)c.drawImage(A.float,x+i,-11);return}
+  if(o.k==='hole'){blackHole(o,x+13,A[1].hot);return}
   const T=A[o.lane],H=T.hot;c.save();c.scale(1,o.lane);
+  if(o.k==='spikes'){c.translate(0,o.deck?DECK/2:EDGE);if(o.deck)c.scale(1,-1)}
   if(o.k==='piston'){
     const h=rnd(pistonH(o,w.t)/2),y=EDGE-h;
     box1(x+7,y+8,12,h-8,H[4]);box1(x+8,y+8,2,h-8,H[1]);box1(x+16,y+8,2,h-8,H[3]);for(let j=y+10;j<EDGE-4;j+=4)box1(x+10,j,6,1,H[3]);
@@ -329,7 +479,7 @@ function obstacle(o,cam){
     box1(x+2,y+4,6,68,H[2]);box1(x+3,y+4,4,68,H[1]);box1(x+(f?4:3),y+4,f?2:3,68,'#ffffff');
     box1(x-3,EDGE-9,16,9,H[4]);box1(x-3,EDGE-9,16,1,H[1]);box1(x-1,EDGE-5,12,2,H[2]);
     box1(x-2,y,14,6,H[4]);box1(x-2,y,14,1,H[1]);box1(x,y+3,10,1,H[0]);
-  }else if(o.k==='spikes')for(let i=0;i<o.w/2;i+=11)c.drawImage(T.spike,x+i,EDGE-17);
+  }else if(o.k==='spikes')for(let i=0;i<o.w/2;i+=11)c.drawImage(T.spike,x+i,-17);
   else c.drawImage(T.block,x,EDGE-30);
   c.restore();
 }
@@ -341,6 +491,15 @@ function zoneGate(o,cam){
   for(const s of[1,-1]){box1(x-9,s>0?EDGE-6:-EDGE,18,6,'#0a6f9c');box1(x-9,s>0?EDGE-6:-EDGE+5,18,1,'#eaffff')}
   c.globalAlpha=1;
 }
+function badBot(b,cam){
+  const x=rnd(b.x/2)-cam,y=rnd(b.y/2);if(x>lo.width+20||x<-20||Math.abs(y)>lo.height)return;
+  const air=Math.abs(b.y)<HALF-R-4,k=air?0:rnd(Math.sin(w.t*13+b.x)*2);
+  c.save();c.translate(x,y);c.scale(1,w.bg);
+  box1(-5+k,5,3,3,'#8d1230');box1(2-k,5,3,3,'#8d1230');box1(-6+k,8,4,1,'#ff4d5e');box1(1-k,8,4,1,'#ff4d5e');
+  c.drawImage(BAD,-7,-9+(k>0&&!air?1:0));
+  if(w.turns.length){box1(-1,-17,2,4,'#ffe45c');box1(-1,-12,2,1,'#ffe45c')} // about to follow you
+  c.restore();
+}
 function hoop(g,cam,front){
   if(g.full){if(!front)zoneGate(g,cam);return}
   const x=rnd(g.x/2)-cam;if(x>lo.width+30||x<-30)return;
@@ -350,7 +509,7 @@ function hoop(g,cam,front){
   if(!front){for(const[m,al]of[[17,.1],[14,.12]])for(let j=-24;j<=24;j++){const h=Math.sqrt(Math.max(0,1-(j/24.5)**2))*m|0;box1(x-h,y+j,h*2+1,1,`rgba(20,220,255,${al})`)}}
   const seen=front?1:-1,ry=20*k,rx=9*k;
   for(const[d,col]of[[1.6,'#0a6f9c'],[0,'#22d8ff'],[-1,'#eaffff']])for(let i=0;i<=70;i++){const t=(i/70-.5)*Math.PI;box1(rnd(x+seen*Math.cos(t)*(rx+d)),rnd(y+Math.sin(t)*(ry+d)),d<0?1:2,1,col)}
-  if(front&&!g.hit)c.drawImage(BOLT,x-3,rnd(y-g.lane*31-4+Math.sin(w.t*6)*1.4));
+  if(front&&!g.hit&&!g.tight)c.drawImage(BOLT,x-3,rnd(y-g.lane*31-4+Math.sin(w.t*6)*1.4));
   c.globalAlpha=1;
 }
 function robot(){
@@ -369,7 +528,9 @@ function robot(){
   box1(-9,-2,4,7,'#3a3370');for(let i=0;i<CELLS;i++)box1(-8,3-i,2,1,i<w.ch?(w.ch<2?RED:TEAL):'#140a30');
   c.restore();
 }
+const apart=t=>t.replace(/f(?=[li])/g,'f\u200c'); // this font's joined "fl" looks like an A
 function sign(txt,x,y){
+  txt=apart(txt);
   g.font='600 17px "Pixelify Sans",monospace';const m=g.measureText(txt).width;if(x>W+m||x<-m)return;
   g.fillStyle='#22d8ff';g.fillRect(x-m/2-14,y-17,m+28,34);g.fillStyle='#03010c';g.fillRect(x-m/2-12,y-15,m+24,30);
   g.fillStyle=PAPER;g.textAlign='center';g.textBaseline='middle';g.fillText(txt,x,y+1);
@@ -378,11 +539,11 @@ let hintGate=0;
 function draw(){
   const cam=rnd(w.x/2)-rnd(px/2),mid=rnd(lo.height/2);
   c.setTransform(1,0,0,1,0,0);space();c.translate(0,mid);
-  track(1,cam);track(-1,cam);
-  for(const b of w.bits){if(b.hit)continue;const x=rnd(b.x/2)-cam,y=rnd(Math.sin(w.t*5+b.x)*2);
+  track(1,cam);track(-1,cam);w.decks.forEach(q=>middle(q,cam));
+  for(const b of w.bits){if(b.hit)continue;const x=rnd(b.x/2)-cam,y=rnd(b.y/2+Math.sin(w.t*5+b.x)*2);
     for(let j=-7;j<=7;j++){const h=7-Math.abs(j);box1(x-h,y+j,h*2+1,1,'#22d8ff');if(h>1)box1(x-h+2,y+j,h*2-3,1,'#062a4a')}c.drawImage(BOLT,x-3,y-4)}
   w.gates.forEach(o=>hoop(o,cam,false));w.obs.forEach(o=>obstacle(o,cam));
-  robot();w.gates.forEach(o=>hoop(o,cam,true));
+  w.bots.forEach(b=>badBot(b,cam));robot();w.gates.forEach(o=>hoop(o,cam,true));
   for(const p of parts){c.globalAlpha=Math.min(1,Math.max(0,p.l*3));const s=Math.max(1,p.s/3|0);box1(rnd(p.x/2)-cam,rnd(p.y/2),s,s,p.c)}c.globalAlpha=1;
   const j=()=>shake>.3?rnd((Math.random()-.5)*shake/2)*K:0;
   g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=false;g.fillStyle='#03010c';g.fillRect(0,0,cv.width,cv.height);
@@ -391,11 +552,12 @@ function draw(){
   if(banner>0&&mode==='play'){
     const q=ZONES[zone%ZONES.length],fit=Math.min(30,W*.8/(zoneName(zone).length));
     g.globalAlpha=Math.min(1,banner*3);g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
-    const say=(f,t,y,col,lw)=>{g.font=f;g.strokeStyle='#03010c';g.lineWidth=lw;g.strokeText(t,W/2,y);g.fillStyle=col;g.fillText(t,W/2,y)};
+    const say=(f,t,y,col,lw)=>{t=apart(t);g.font=f;g.strokeStyle='#03010c';g.lineWidth=lw;g.strokeText(t,W/2,y);g.fillStyle=col;g.fillText(t,W/2,y)};
     say(`400 ${fit}px "Press Start 2P",monospace`,zoneName(zone),-16,PAPER,10);
     say('600 20px "Pixelify Sans",monospace',q.tip&&zone<ZONES.length?q.tip:'Everything at once, and faster',18,'#8ff0ff',7);
     g.globalAlpha=1;
   }
+  if(w.gen.deck&&w.gen.deck>w.x-600&&w.gen.deck<w.x+1500)sign('Run on either side',w.gen.deck-w.x+px-120,0);
   if(w.x<3500){
     const p=w.pits[0],h=w.gates[0];if(p&&p.x<1500)sign('Flip before the gap',p.x-w.x+px-60,0);
     if(!hintGate||hintGate<w.x-1500||w.x<50)hintGate=h?h.x:0;
@@ -405,11 +567,13 @@ function draw(){
 
 const touch=matchMedia('(pointer:coarse)'),root=document.documentElement;
 function turn(){
-  const a=innerWidth,b=innerHeight;
+  let a=innerWidth,b=innerHeight;
+  // Opened from an iPhone home screen, the first reported height can leave out the status bar
+  if(navigator.standalone&&b>a&&a<600){a=screen.width;b=screen.height}
   root.style.setProperty('--long',b+'px');root.style.setProperty('--short',a+'px');
   root.classList.toggle('turn',touch.matches&&a<600&&b>a*1.15);
 }
-addEventListener('resize',turn);turn();
+for(const e of['resize','orientationchange','pageshow'])addEventListener(e,()=>{turn();setTimeout(turn,300)});turn();
 const ro=new ResizeObserver(()=>{size();draw()});size();ro.observe(box);
 
 // ---------- loop ----------
@@ -420,9 +584,10 @@ function frame(now){
     acc+=dt;
     while(acc>=DT&&mode==='play'){acc-=DT;
       for(const e of step(w,DT)){snd[e]();if(e==='land'){squash=1;puff(5,PAPER)}else{puff(e==='charge'?22:10,TEAL);if(e==='charge')pulse('full')}}
-      if(w.dead)die();
+      if(w.dead){if(test?.god)survive();else die()}
     }
-    generate(w);
+    generate(w);hurt-=dt;
+    if(test?.stay&&zoneOf(w.x)>test.z)fresh();
     if(zoneOf(w.x)!==zone){enter(zoneOf(w.x));banner=1.6;snd.zone()}
     banner=Math.max(0,banner-dt);
     if(!w.ground){trail.push({x:w.x,y:w.y});if(trail.length>9)trail.shift()}else trail.shift();
@@ -432,10 +597,12 @@ function frame(now){
   hud();draw();requestAnimationFrame(frame);
 }
 function start(d){
-  if(d&&d.w&&d.w.gen&&!d.w.dead&&d.w.x>0){w=d.w;sy=w.g;enter(zoneOf(w.x));mode='play';pause()}
+  if(d&&d.w&&d.w.gen&&!d.w.dead&&d.w.x>0){w={...newWorld(),...d.w};sy=w.g;test=d.test||null;if(test)for(const i of['stay','god','juice'])$(i).checked=!!test[i];enter(zoneOf(w.x));mode='play';pause()}
   hud();requestAnimationFrame(frame);
 }
-const hot=window.claude?.hot;hot?.snapshot?.(()=>({w}));
+// Offline play, on the game's own web address only
+if('serviceWorker'in navigator&&window.top===window&&!window.claude&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({w,test}));
 hot?.ready?hot.ready(start):start(hot?.data??{});
 }
 </script>
