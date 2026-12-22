@@ -106,10 +106,9 @@ const ZONE=20000,ZONES=[
   {name:'Crumble run',adds:'crumble',tip:'New: the track breaks if you stay put'},
   {name:'Riot yard',adds:'bot',tip:'New: bad bots that copy your flips'},
   {name:'Blackout',adds:'dark',tip:'New: every flip lights the way',only:['drone','float','portal','piston','laser']},
-  {name:'Mirror lab',adds:'twin',tip:'Orange hurts you, violet hurts your twin',only:[]},
   {name:'The Warden',adds:'beam',tip:'Survive! Get off the glowing side',only:['piston','portal']}];
 // 'only' limits which earlier hazards a zone mixes in. These stars never leave their own zone:
-const HOME=['slot','twin','dark','beam'];
+const HOME=['slot','dark','beam'];
 const STAND=.9;  // seconds a crumbling track holds you
 const DECK=10;   // half the thickness of a middle track; both of its sides can be run on
 const LAG=.25;   // bad bots obey your gravity flips this many seconds late
@@ -132,14 +131,10 @@ function generate(w){
     const star=zn.adds,X=G.x+sp*(1-.55*d+r()*.35)*(star==='slot'?1.5:star==='dark'?1.2:1);
     const limit=G.n<14?3:4,pick=star&&star!=='dark'&&(G.fresh||r()<(star==='beam'?.65:.35))?star:'';
     if(G.used>=limit||(!G.fresh&&G.used>=2&&r()<.28)){
-      if(G.n>8&&G.used<=3&&star!=='twin'&&r()<.5)G.lane=-G.lane; // hoop on the other side: spend one to refill
+      if(G.n>8&&G.used<=3&&r()<.5)G.lane=-G.lane; // hoop on the other side: spend one to refill
       const x=X+sp*(star==='slot'?.6:.25);
       w.gates.push({x,lane:G.lane,hit:0});
       G.used=0;G.x=x+50;
-    }else if(star==='twin'){ // hazards are meant for one of the two robots
-      const who=r()<.5?1:2,far=!G.fresh&&r()<.28,k=r()<.55?'spikes':r()<.7?'tank':'laser';
-      const at=w.obs.length;G.x=hazard(w,k,X,(who===1)!==far?G.lane:-G.lane,sp,d);w.obs[at].who=who;
-      if(!far){if(k!=='laser'&&r()<.35)w.bits.push({x:X+sp*.02,y:0,hit:0});G.lane=-G.lane;G.used++}
     }else if(!G.fresh&&!pick&&!zn.only&&G.x>9000&&r()<.13&&G.x+sp*5.5<line)deck(w,X,sp,d,limit,line,has('bridge')&&r()<.4);
     else if(pick==='bridge'&&G.x+sp*5.5<line)deck(w,X,sp,d,limit,line,true);
     else if(pick==='drone'||pick==='float')G.x=floating(w,pick,X,d);
@@ -268,7 +263,7 @@ function step(w,dt){
       continue}
     const h=o.k==='piston'?pistonH(o,w.t):o.h,cy=o.k==='drone'?droneY(o,w.t):o.deck?o.lane*(DECK+h/2):o.lane?o.lane*(HALF-h/2):0;
     let left=o.x,right=o.x+o.w;if(o.k==='spikes'||o.k==='float'){left+=6;right-=6}
-    if(w.x+11>left&&w.x-11<right&&Math.abs((o.who===2?-w.y:w.y)-cy)<h/2+12)w.dead=o.who===2?'twin':o.k;
+    if(w.x+11>left&&w.x-11<right&&Math.abs(w.y-cy)<h/2+12)w.dead=o.k;
   }
   for(const g of w.gates)if(!g.hit&&Math.abs(g.x-w.x)<16&&(g.full||Math.abs(w.y-g.lane*(HALF-44))<(g.tight?54:48))){g.hit=w.t;w.ch=CELLS;ev.push('charge')}
   for(const b of w.bits)if(!b.hit&&Math.abs(b.x-w.x)<30&&Math.abs(w.y-b.y)<32){b.hit=w.t;w.sparks++;w.ch=Math.min(CELLS,w.ch+1);ev.push('spark')}
@@ -294,7 +289,6 @@ const SONGS=[
  {bpm:146,key:1, chords:[0,6,5,4],a:'b.9.7.5.4.2.0...9.7.5.4.2.0.4...',b:'7.5.4.2.5.4.2.0.4.2.0.2.4---7---',bass:'7.5.4.2.0...0.0.',kick:'x..x..x...x.x...',snare:'....x.......x.x.',hat:'x.x.x.x.x.x.x.x.'},
  {bpm:152,key:-4,chords:[0,1,0,6],a:'0.0.1.0.4.0.1.0.0.0.1.0.7.5.4.1.',b:'7-7-8-7-4-4-5-4-7-7-8-7-b-------',bass:'0.0.0.7.0.0.7.0.',kick:'x...x...x...x...',snare:'..x...x...x...x.',hat:'x.x.x.x.x.x.x.x.',scale:[0,1,3,5,7,8,10]},
  {bpm:112,key:-4,chords:[0,1,0,3],a:'0-------....4---5---4-------....',b:'7---------5-4---2-------0-------',bass:'0---....0---....',kick:'x..x....x..x....',snare:'............x...',hat:'......x.......x.',scale:[0,1,3,5,7,8,10]},
- {bpm:136,key:4, chords:[0,5,3,6],a:'0-4-7-4-2-5-9-5-4-7-b-7-4-2-0---',b:'b-7-4-7-9-6-2-6-7-4-0-4-7-9-b---',bass:'0.7.0.7.7.0.7.0.',kick:'x...x...x...x...',snare:'....x..xx..x....',hat:'x..x..x..x..x..x'},
  {bpm:160,key:-2,chords:[0,5,3,4],a:'0.0.0.5-4-0.0.0.8-7-4-1-0-------',b:'7-8-7-5-4-5-4-1-0-1-4-5-7---b---',bass:'0.000.000.000.00',kick:'x.x.x.x.x.x.x.x.',snare:'....x.......x.xx',hat:'x.xxx.xxx.xxx.xx',scale:[0,2,3,5,7,8,11]}
 ];
 const MUSIC={
@@ -342,8 +336,9 @@ const TEAL='#22d8ff',PAPER='#f6f4ff',RED='#ff3b5c';
 let W=800,S=1,K=2,px=180,mode='ready',w=newWorld(),lockUntil=0,best=0,muted=false;
 let zone=0,banner=0;
 const zoneName=z=>ZONES[z%ZONES.length].name+(z>=ZONES.length?` ${Math.floor(z/ZONES.length)+1}`:'');
-let from=0;try{from=Math.max(0,parseInt(localStorage.getItem('gravitronica-zone'))||0)}catch{} // the zone a new try starts in
-function mark(z){from=z;try{localStorage.setItem('gravitronica-zone',z)}catch{}}
+let from=0;try{const now=localStorage.getItem('gravitronica-zone2'),old=parseInt(localStorage.getItem('gravitronica-zone'))||0; // zone2: numbering since Mirror lab was removed
+  from=Math.max(0,now!==null?parseInt(now)||0:old>13?old-1:old)}catch{} // the zone a new try starts in
+function mark(z){from=z;try{localStorage.setItem('gravitronica-zone2',z)}catch{}}
 let test=null,hurt=0; // test mode: {z,stay,god,juice}. Hidden from players: 5 quick taps on the battery, the T key, or #test in the address
 let unlocked=false,taps=[];try{unlocked=localStorage.getItem('gravitronica-test')==='1'}catch{}
 let parts=[],shake=0,sy=1,squash=0,trail=[],hinted=true;
@@ -456,7 +451,7 @@ function die(){
   mode='dead';lockUntil=performance.now()+500;shake=calm.matches?0:12;snd.dead();puff(26,PAPER);
   const m=metres(),rec=!test&&m>best;if(rec){best=m;try{localStorage.setItem('flipside-best',best)}catch{}}
   const why=w.ch===0?'Your flipper was empty. Save a cell for the next hoop.':
-    {fall:'You fell through a gap in the track.',float:'You hit the floating spikes.',piston:'A piston caught you.',laser:'You touched a laser.',twin:'Your twin was hit. Violet hazards are for the violet robot.',slot:'You clipped a pillar. Flip a little before it and drift through the middle.',
+    {fall:'You fell through a gap in the track.',float:'You hit the floating spikes.',piston:'A piston caught you.',laser:'You touched a laser.',slot:'You clipped a pillar. Flip a little before it and drift through the middle.',
      crumble:'The track crumbled under you. Keep switching sides.',beam:"The Warden's beam got you. Leave the side that starts to glow.",hole:'The black hole got you. Flip sooner to leap over it.',bot:'A bad bot got you. They copy your flips a beat late, so flip just before you reach them.',wall:'You clipped the edge of the track.',spikes:'You hit the spikes.',tank:'You ran into a power block.',drone:'You flipped into a drone.'}[w.dead];
   show(test?'Test crash':rec?`New best: ${m} m`:`${m} m`,test||zone?`${why} You'll carry on from the start of ${zoneName(zone)}.`:`${why} ${zoneName(zone+1)} was ${Math.max(1,(zone+1)*ZONE/40-m)} m away.`,'Tap or press space to retry');
 }
@@ -515,7 +510,6 @@ const LOOK=[ // floor, ceiling, floor hazards, ceiling hazards, streaks
   {floor:ramp(27,.65),ceil:ramp(345,.45),hot:[hot4(86),hot4(86)],bg:['170,110,60','150,70,80','110,90,70']},
   {floor:ramp(76),ceil:ramp(14),hot:[hot4(276),hot4(276)],bg:['140,170,40','190,80,40','120,60,160']},
   {floor:ramp(242,.45),ceil:ramp(272,.45),hot:[hot4(12),hot4(12)],bg:['60,60,120','70,50,120','50,60,100']},
-  {floor:ramp(188,.3),ceil:ramp(188,.3),hot:[hot4(24),hot4(276)],bg:['200,110,50','130,70,210','80,130,140']},
   {floor:ramp(354),ceil:ramp(354),hot:[hot4(48),hot4(48)],bg:['210,40,50','160,30,60','190,70,40']}
 ];
 const TW=384,TH=32;
@@ -601,7 +595,7 @@ const DRONE=sprite([
 const BOTMAP=[
 '.......o.........','.......w.........','.....wwwwwwwww...','....wwwwwwwwwww..','....wwkkkkkkkkw..','....wskkkkkkkkw..','....wskkkkkkkkw..','....sskkkkkkkks..','.....sssssssss...','.....ooooooo.....','.....wwwwwws.....','.....wwwwwws.....','.....swwwwss.....','.....sssssss.....'],
 BOTPAL={o:'#ff7a1c',w:'#f6f4ff',s:'#a7a0d8',k:'#140a30'};
-const BOT=sprite(BOTMAP,BOTPAL),BOT2=sprite(BOTMAP,{o:'#c06bff',w:'#d9b8ff',s:'#8a5ad0',k:'#1c0830'});
+const BOT=sprite(BOTMAP,BOTPAL),BOTR=sprite(BOTMAP,{o:'#ffb03c',w:'#ff3b3b',s:'#b01024',k:'#30040a'}),BOTW=sprite(BOTMAP,{o:'#ffffff',w:'#ffe0b0',s:'#ff7a5c',k:'#5a0a10'});
 const BAD=sprite([
 '.r...........r.','.rr.........rr.','..rrrrrrrrrrr..','.rrRRRRRRRRRrr.','.rRkkkkkkkkkRr.','.rRkyykkkyykRr.','.rRkkyykyykkRr.','.rRkkkkkkkkkRr.','.rrRwkwkwkwRrr.','..rrrrrrrrrrr..','...RRRRRRRRR...','.rrRRkRRRkRRrr.','.r.RRRRRRRRR.r.','...rrrrrrrrr...'],
 {r:'#ff4d5e',R:'#8d1230',k:'#1a0310',y:'#ffe45c',w:'#ffd9de'});
@@ -651,6 +645,11 @@ function crumble(q,cam){
     for(let x=a+mod(-(a+cam),6);x<b;x+=6)box1(x,EDGE-1,3,1,H[1]);
     c.restore()}
 }
+let ticks=0;const TICKS=[.3,.52,.68,.8,.9];
+function creak(){ // four quickening ticks, then the snap
+  const h=w.broke?1:w.cr/STAND;if(h<.05){ticks=0;return}
+  if(ticks<TICKS.length&&h>TICKS[ticks]){tone(300+ticks*130,240+ticks*110,.05,'square',.06+ticks*.012);ticks++}
+}
 let gone=[]; // stretches of crumbling track the robot has already used up
 function wreck(){
   const on=w.ground&&Math.abs(w.y)>HALF-R-2&&inside(w.frail,w.x),side=w.y>0?1:-1,g0=gone[gone.length-1];
@@ -661,7 +660,7 @@ function wreck(){
 let bossY=0,firing=false;
 function warden(cam){
   if(starOf(w.x)!=='beam')return;
-  const sp=speed(w.x),A=art(14)[1].hot,z0=zoneOf(w.x)*ZONE,come=Math.min(1,(w.x-z0)/500),b=w.obs.find(o=>o.k==='beam'&&o.x+o.w>w.x&&o.x-sp*.95<w.x);
+  const sp=speed(w.x),A=art(LOOK.length-1)[1].hot,z0=zoneOf(w.x)*ZONE,come=Math.min(1,(w.x-z0)/500),b=w.obs.find(o=>o.k==='beam'&&o.x+o.w>w.x&&o.x-sp*.95<w.x);
   const live=b&&w.x>=b.x,bx=rnd(-34+come*36),aim=b?b.lane*38:w.y*.2;bossY+=(aim-bossY)*.14;const by=rnd(bossY+Math.sin(w.t*3)*2);
   if(b){c.save();c.scale(1,b.lane);
     if(live){box1(0,EDGE-28,lo.width,28,'rgba(255,90,40,.35)');box1(0,EDGE-24,lo.width,20,A[2]);box1(0,EDGE-20,lo.width,12,A[1]);box1(0,EDGE-17+(w.t*40%2|0),lo.width,6,'#ffffff')}
@@ -699,7 +698,7 @@ function obstacle(o,cam){
   if(o.k==='hole'){blackHole(o,x+13,A[1].hot);return}
   if(o.k==='portal'){portal(x+7);return}
   if(o.k==='beam')return; // drawn with the Warden
-  const T=A[o.who?(o.who===1?1:-1):o.lane],H=T.hot;c.save();c.scale(1,o.lane);
+  const T=A[o.lane],H=T.hot;c.save();c.scale(1,o.lane);
   if(o.k==='spikes'){c.translate(0,o.deck?DECK/2:EDGE);if(o.deck)c.scale(1,-1)}
   if(o.k==='slot'){const y=EDGE-25;box1(x-1,y,10,25,H[4]);box1(x,y,8,25,H[3]);box1(x+1,y,2,25,H[1]);for(let j=y+5;j<EDGE;j+=5)box1(x,j,8,1,H[4]);box1(x-3,y,14,3,H[1]);box1(x-3,y,14,1,H[0])}
   else if(o.k==='piston'){
@@ -746,19 +745,27 @@ function hoop(g,cam,front){
   if(front&&!g.hit&&!g.tight)c.drawImage(BOLT,x-3,rnd(y-g.lane*31-4+Math.sin(w.t*6)*1.4));
   c.globalAlpha=1;
 }
-function robot(twin){
+function robot(){
   if(mode==='dead')return;
-  const m=twin?-1:1,RC=twin?['#c06bff','#9a3cf5','#5a1cb8']:['#ff7a1c','#f0560c','#c43c08'];
+  const RC=['#ff7a1c','#f0560c','#c43c08'],heat=w.broke?1:w.cr/STAND; // heat: how close the track is to giving way
   const X=rnd(px/2),Y=rnd(w.y/2);
-  if(!twin)trail.forEach((t,i)=>{c.globalAlpha=.06+.4*i/trail.length;const s=2+i*.7|0;box1(X+rnd((t.x-w.x)/2)-(s>>1),rnd(t.y/2)-(s>>1),s,s,TEAL)});c.globalAlpha=1;
-  c.save();c.scale(1,m);c.translate(X,Y+rnd(w.g*squash*1.5));c.scale(1,Math.abs(sy)<.15?.15:Math.abs(sy)>.92?Math.sign(sy):sy);
+  trail.forEach((t,i)=>{c.globalAlpha=.06+.4*i/trail.length;const s=2+i*.7|0;box1(X+rnd((t.x-w.x)/2)-(s>>1),rnd(t.y/2)-(s>>1),s,s,TEAL)});c.globalAlpha=1;
+  if(heat>.12&&w.ground||w.broke){
+    const s=w.y>0?1:-1,h=heat*heat;
+    for(const[r,a]of[[22,.13],[16,.2],[11,.3]]){c.globalAlpha=a*heat;for(let j=-r;j<=r;j++){const v=Math.sqrt(r*r-j*j)|0;box1(X-v,Y+j,v*2+1,1,'#ff2a1c')}}
+    const L=6+h*30|0;for(let i=0;i<5;i++){c.globalAlpha=heat*(1-i/6);box1(X-L+i*3,s>0?EDGE+i:-EDGE-1-i,L*2-i*6,1,i<2?'#ffd23c':'#ff3a1c')}
+    c.globalAlpha=1;
+  }
+  const jit=heat>.45&&!calm.matches?rnd((Math.random()-.5)*heat*3):0;
+  c.save();c.translate(X+jit,Y+rnd(w.g*squash*1.5));c.scale(1,Math.abs(sy)<.15?.15:Math.abs(sy)>.92?Math.sign(sy):sy);
   const air=!w.ground&&mode!=='ready',p=w.x*.075+(mode==='ready'?w.t*14:0),f=rnd(Math.sin(w.t*16));
   // scarf, legs, body
   box1(-7,-1,4,2,RC[0]);box1(-11,-1+f,4,2,RC[1]);box1(-14,-1-f,3,1,RC[2]);
   for(const o of[0,Math.PI]){const k=rnd(air?(o?-3:3):Math.sin(p+o)*3),l=air?1:rnd(Math.max(0,Math.cos(p+o))*2),col=o?'#6d66a8':'#d8d4f8';
     box1(-2+(k>>1),4,2,2,col);box1(-2+k,6-l,2,2,col);box1(-2+k,8-l,4,1,RC[0])}
-  c.drawImage(twin?BOT2:BOT,-9,-10);
-  const e=twin?'#ff9cf4':w.ch?TEAL:RED;if(w.ch){box1(0,-5,2,2,e);box1(4,-5,2,2,e)}else{box1(0,-4,2,1,e);box1(4,-4,2,1,e)}
+  c.drawImage(BOT,-9,-10);
+  if(heat){c.globalAlpha=Math.min(1,heat*1.1);c.drawImage(heat>.7&&w.t*18%2<1?BOTW:BOTR,-9,-10);c.globalAlpha=1}
+  const e=w.ch?TEAL:RED;if(w.ch){box1(0,-5,2,2,e);box1(4,-5,2,2,e)}else{box1(0,-4,2,1,e);box1(4,-4,2,1,e)}
   // five backpack cells mirror the meter
   box1(-9,-2,4,7,'#3a3370');for(let i=0;i<CELLS;i++)box1(-8,3-i,2,1,i<w.ch?(w.ch<2?RED:TEAL):'#140a30');
   c.restore();
@@ -782,7 +789,7 @@ function draw(){
     for(let j=-7;j<=7;j++){const h=7-Math.abs(j);box1(x-h,y+j,h*2+1,1,'#22d8ff');if(h>1)box1(x-h+2,y+j,h*2-3,1,'#062a4a')}c.drawImage(BOLT,x-3,y-4)}
   w.gates.forEach(o=>hoop(o,cam,false));w.obs.forEach(o=>obstacle(o,cam));
   w.bots.forEach(b=>badBot(b,cam));darkness(cam);warden(cam);
-  if(starOf(w.x)==='twin')robot(true);robot();w.gates.forEach(o=>hoop(o,cam,true));
+  robot();w.gates.forEach(o=>hoop(o,cam,true));
   for(const p of parts){c.globalAlpha=Math.min(1,Math.max(0,p.l*3));const s=Math.max(1,p.s/3|0);box1(rnd(p.x/2)-cam,rnd(p.y/2),s,s,p.c)}c.globalAlpha=1;
   const j=()=>shake>.3?rnd((Math.random()-.5)*shake/2)*K:0;
   g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=false;g.fillStyle='#03010c';g.fillRect(0,0,cv.width,cv.height);
@@ -827,7 +834,7 @@ function frame(now){
       for(const e of step(w,DT)){snd[e]();if(e==='land'){squash=1;puff(5,PAPER)}else{puff(e==='charge'?22:10,TEAL);if(e==='charge'){flash=1;pulse('full')}if(e==='warp'){trail=[];sy=w.g}}}
       if(w.dead){if(test?.god)survive();else die()}
     }
-    generate(w);hurt-=dt;wreck();flash=Math.max(0,flash-dt/1.3);
+    generate(w);hurt-=dt;wreck();creak();flash=Math.max(0,flash-dt/1.3);
     if(test?.stay&&zoneOf(w.x)>test.z)fresh();
     if(zoneOf(w.x)!==zone){enter(zoneOf(w.x));if(!test)mark(zone);banner=1.6;snd.zone()}
     banner=Math.max(0,banner-dt);
