@@ -43,6 +43,7 @@ canvas{display:block;width:100%;height:100%}
 #hud>div:not(#cells){justify-self:start;background:var(--ink);padding:9px 11px 8px;border:2px solid var(--green)}
 #hud>#right{justify-self:end!important;border-color:var(--violet)!important;text-align:right}
 #cells{display:flex;gap:4px;padding:5px;border:3px solid var(--paper);background:var(--ink);position:relative}
+#cells{pointer-events:auto}#cells::before{content:"";position:absolute;inset:-14px} /* easier to tap */
 #cells::after{content:"";position:absolute;right:-9px;top:9px;bottom:9px;width:6px;background:var(--paper)}
 #cells i{width:clamp(16px,4.3vw,30px);height:24px;background:#241a4a}
 #cells i.on{background:var(--line);box-shadow:inset 0 4px #c8f8ff,inset 0 -4px #0a86b8}
@@ -235,7 +236,8 @@ const TEAL='#22d8ff',PAPER='#f6f4ff',RED='#ff3b5c';
 let W=800,S=1,K=2,px=180,mode='ready',w=newWorld(),lockUntil=0,best=0,muted=false;
 let zone=0,banner=0;
 const zoneName=z=>ZONES[z%ZONES.length].name+(z>=ZONES.length?` ${Math.floor(z/ZONES.length)+1}`:'');
-let test=null,hurt=0; // test mode: {z,stay,god,juice}. Hidden from players: press T, or add #test to the address
+let test=null,hurt=0; // test mode: {z,stay,god,juice}. Hidden from players: 5 quick taps on the battery, the T key, or #test in the address
+let unlocked=false,taps=[];try{unlocked=localStorage.getItem('gravitronica-test')==='1'}catch{}
 let parts=[],shake=0,sy=1,squash=0,trail=[],hinted=true;
 try{best=+localStorage.getItem('flipside-best')||0;muted=localStorage.getItem('flipside-mute')==='1'}catch{}
 generate(w);
@@ -301,7 +303,16 @@ $('test').addEventListener('click',()=>lab(true));$('shut').addEventListener('cl
 $('zones').addEventListener('click',e=>{const q=e.target.closest('button');if(!q)return;
   test={z:+q.dataset.z,...opts()};fresh();lab(false);mode='play';$('card').hidden=true;hud()});
 for(const i of['stay','god','juice'])$(i).addEventListener('change',()=>{if(test)Object.assign(test,opts())});
-$('quit').addEventListener('click',()=>{test=null;fresh();lab(false);mode='ready';show('Gravitronica','Back to the normal game, from 0 m.','Tap or press space to start');hud()});
+// Between runs only, so frantic flipping near the battery never triggers it
+$('cells').addEventListener('pointerdown',e=>{
+  if(mode==='play')return;
+  e.stopPropagation();e.preventDefault();
+  taps=[...taps.filter(t=>e.timeStamp-t<2000),e.timeStamp];if(taps.length<5)return;
+  taps=[];unlocked=!unlocked;try{localStorage.setItem('gravitronica-test',unlocked?'1':'0')}catch{}
+  pulse(unlocked?'full':'no');if(!unlocked&&test)normal();hud();
+});
+function normal(){test=null;fresh();lab(false);mode='ready';show('Gravitronica','Back to the normal game, from 0 m.','Tap or press space to start');hud()}
+$('quit').addEventListener('click',normal);
 // "Can't crash": shrug off the hit and get put back on the track
 function survive(){
   const s=w.y>0?1:-1;if(Math.abs(w.y)>HALF-R){w.y=s*(HALF-R);w.vy=0}
@@ -335,8 +346,8 @@ $('mute').addEventListener('click',()=>{muted=!muted;label();try{localStorage.se
 function pulse(k){const e=$('cells');e.classList.remove('no','full');void e.offsetWidth;e.classList.add(k)}
 let last='';
 function hud(){
-  const k=[metres(),w.ch,w.sparks,best,mode,test?.z].join();if(k===last)return;last=k;
-  $('dist').textContent=metres()+' m';$('bar').style.width=(w.x/ZONE%1*100)+'%';$('best').textContent=test?'test mode':best?`best ${best} m`:'';$('test').hidden=!test&&(mode==='play'||location.hash!=='#test');$('test').textContent=test?'Change zone':'Test mode';$('sparks').textContent=w.sparks;
+  const k=[metres(),w.ch,w.sparks,best,mode,test?.z,unlocked].join();if(k===last)return;last=k;
+  $('dist').textContent=metres()+' m';$('bar').style.width=(w.x/ZONE%1*100)+'%';$('best').textContent=test?'test mode':best?`best ${best} m`:'';$('test').hidden=!test&&(mode==='play'||!unlocked&&location.hash!=='#test');$('test').textContent=test?'Change zone':'Test mode';$('sparks').textContent=w.sparks;
   [...$('cells').children].forEach((e,i)=>e.classList.toggle('on',i<w.ch));
   $('cells').classList.toggle('low',w.ch<2);$('cells').setAttribute('aria-label',`Gravity flipper charge: ${w.ch} of ${CELLS}`);
 }
